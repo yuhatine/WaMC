@@ -42,7 +42,7 @@ tes ke `/webhook`. Pesan itu akan muncul di chat Minecraft sebagai
 ```jsonc
 {
   "wamc": {
-    "host": "vanilla.chat.smp.yuhatine.cv",   // host WaMC
+    "host": "mc.example.com",   // host WaMC
     "port": 443,                              // 443 untuk https/443, 8891 bila langsung
     "secure": true,                            // true = https/wss
     "token": "...",                            // dari /wamc token
@@ -68,7 +68,7 @@ tes ke `/webhook`. Pesan itu akan muncul di chat Minecraft sebagai
     },
     "mcToWa": {
       "enabled": true,
-      "target": "120363415549469918@g.us",     // JID grup / nomor / "me" (DM ke bot)
+      "target": "120363000000000000@g.us",     // JID grup / nomor / "me" (DM ke bot)
       "ignore": [],                            // contoh: ["player_death"]
       "minIntervalMs": 900,                    // jeda antar kirim (anti flood)
       "maxQueue": 200
@@ -95,7 +95,7 @@ yang sudah ada menang.
 Kirim satu pesan di grup yang diinginkan — bot akan mencatatnya:
 
 ```
-[wa] WA -> MC (Ingame Chat <120363415549469918@g.us>): Budi | halo
+[wa] WA -> MC (Server Chat <120363000000000000@g.us>): Budi | halo
 ```
 
 Salin `<...>` itu ke `relay.mcToWa.target` (atau ke `chats` untuk filter inbound).

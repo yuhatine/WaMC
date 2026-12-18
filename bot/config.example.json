@@ -1,6 +1,6 @@
 {
   "wamc": {
-    "host": "vanilla.chat.smp.yuhatine.cv",
+    "host": "mc.example.com",
     "port": 443,
     "secure": true,
     "token": "GANTI_DENGAN_TOKEN_DARI_/wamc_token",

@@ -111,7 +111,7 @@ Body JSON (field lain juga diterima sebagai alias: `from`, `text`, `chat`, `grou
 {
   "sender": "628123456789",
   "senderName": "Budi",
-  "chatId": "120363415549469918@g.us",
+  "chatId": "120363000000000000@g.us",
   "chatName": "Ingame Chat",
   "isGroup": true,
   "message": "halo semua",
