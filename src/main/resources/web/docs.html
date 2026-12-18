@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>WaMC %VERSION% — WhatsApp ⇄ Minecraft Bridge API</title>
+<link rel="icon" href="/logo.png">
+<link href="https://fonts.cdnfonts.com/css/minecraft-4" rel="stylesheet">
+<style>
+
+  :root {
+    --stone: #1a1a1a;
+    --panel: #c6c6c6;
+    --panel-dark: #8b8b8b;
+    --panel-light: #ffffff;
+    --ink: #1d1d1d;
+    --gold: #ffd83d;
+    --green: #55ff55;
+    --aqua: #55ffff;
+    --red: #ff5555;
+    --purple: #b56cff;
+    --gutter: clamp(10px, 3.5vw, 26px);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; max-width: 100%; }
+  body {
+    font-family: 'Minecraft', 'MinecraftTen', ui-monospace, 'Courier New', monospace;
+    background-color: var(--stone);
+    background-image:
+      linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px),
+      radial-gradient(circle at 20% 0%, #2d2d2d 0%, #141414 70%);
+    background-size: 32px 32px, 32px 32px, 100% 100%;
+    color: #e8e8e8;
+    line-height: 1.6;
+    font-size: clamp(13px, 1vw + 9px, 15px);
+    overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
+  }
+  .wrap { width: min(100%, 1120px); margin: 0 auto; padding: clamp(14px, 3.5vw, 30px) var(--gutter) 80px; }
+
+  /* ---------- Minecraft style building blocks ---------- */
+  .mc-title { color: var(--gold); text-shadow: 3px 3px 0 #3f3413; line-height: 1.3; }
+  h1.mc-title { font-size: clamp(20px, 4.5vw + 8px, 42px); margin: 0; }
+  h2 { font-size: clamp(15px, 1.6vw + 9px, 20px); }
+  h3 { font-size: clamp(14px, 1.2vw + 10px, 17px); }
+
+  .panel {
+    background: var(--panel);
+    color: var(--ink);
+    border: clamp(3px, .5vw, 4px) solid #373737;
+    box-shadow: inset 3px 3px 0 var(--panel-light), inset -3px -3px 0 var(--panel-dark),
+                5px 5px 0 rgba(0,0,0,.45);
+    padding: clamp(14px, 3vw, 22px);
+    margin: clamp(14px, 3vw, 22px) 0;
+  }
+  .panel.dark {
+    background: #2b2b2b;
+    color: #e8e8e8;
+    box-shadow: inset 3px 3px 0 #4a4a4a, inset -3px -3px 0 #141414, 5px 5px 0 rgba(0,0,0,.45);
+  }
+  .panel h2 { margin: 0 0 .6em; }
+
+  .hero { display: flex; align-items: center; gap: clamp(8px, 2vw, 16px); flex-wrap: wrap; }
+  .hero-logo { width: clamp(44px, 9vw, 72px); height: clamp(44px, 9vw, 72px); image-rendering: pixelated; flex: 0 0 auto; }
+
+  .btn, button {
+    font-family: inherit;
+    font-size: clamp(12px, .9vw + 8px, 14px);
+    color: #fff;
+    background: linear-gradient(#8f8f8f, #6a6a6a);
+    border: 3px solid #2f2f2f;
+    box-shadow: inset 2px 2px 0 #c9c9c9, inset -2px -2px 0 #3a3a3a;
+    padding: clamp(6px, 1.5vw, 9px) clamp(10px, 2vw, 16px);
+    cursor: pointer;
+    text-shadow: 2px 2px 0 #1d1d1d;
+    transition: filter .08s;
+  }
+  .btn:hover, button:hover { filter: brightness(1.18); }
+  .btn:active, button:active { filter: brightness(.85); }
+  .btn.green { background: linear-gradient(#5fbf5f, #3f8f3f); }
+  .btn.aqua { background: linear-gradient(#4fb8b8, #2f8080); }
+
+  .actions { display: flex; flex-wrap: wrap; gap: clamp(6px, 1.4vw, 10px); align-items: flex-end; }
+  .actions .btn, .actions button { flex: 1 1 clamp(110px, 24vw, 180px); min-width: 0; }
+
+  code, pre, .mono { font-family: ui-monospace, 'Courier New', monospace; }
+  code { background: #3a3a3a; color: #ffe08a; padding: 1px 5px; border: 1px solid #151515; word-break: break-word; }
+  pre {
+    background: #111;
+    border: 3px solid #333;
+    color: #d7ffd7;
+    padding: clamp(10px, 2vw, 14px);
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    font-size: clamp(11px, .9vw + 8px, 13px);
+    line-height: 1.55;
+    position: relative;
+    margin: 10px 0;
+  }
+  pre .copy { position: absolute; top: 8px; right: 8px; font-size: 11px; padding: 4px 8px; }
+  a { color: var(--aqua); word-break: break-word; }
+
+  /* ---------- tables: horizontal scroll on desktop, stacked cards on phones ---------- */
+  .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+  table { width: 100%; min-width: 540px; border-collapse: collapse; font-size: clamp(12px, .8vw + 9px, 14px); }
+  th, td { border: 2px solid #3b3b3b; padding: clamp(6px, 1.2vw, 9px) clamp(7px, 1.4vw, 11px); text-align: left; vertical-align: top; }
+  th { background: #333; color: #fff; }
+  .panel table th { background: #6f6f6f; color: #fff; }
+  .panel table td { background: #dcdcdc; }
+
+  .tag { display: inline-block; font-size: clamp(10px, .7vw + 8px, 11px); padding: 2px 7px; border: 2px solid #1d1d1d; }
+  .tag.get { background: #4f8f4f; color: #fff; }
+  .tag.post { background: #8f6a3f; color: #fff; }
+  .tag.auth { background: #7a4fa8; color: #fff; }
+  .tag.pub { background: #4f7a8f; color: #fff; }
+
+  .grid { display: grid; gap: clamp(10px, 2vw, 16px); }
+  .grid.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+  .kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; font-size: clamp(12px, .8vw + 9px, 14px); }
+  .kv b { color: var(--gold); font-weight: normal; }
+  .state-on { color: #6bd66b; }
+  .state-off { color: #ff7b7b; }
+
+  input[type=text], input[type=password], textarea {
+    font-family: inherit; font-size: clamp(12px, .8vw + 9px, 14px); width: 100%;
+    background: #111; color: #e8e8e8; border: 3px solid #3a3a3a; padding: clamp(7px, 1.4vw, 10px) 11px;
+  }
+  .tabs { display: flex; flex-wrap: wrap; gap: clamp(6px, 1.4vw, 8px); margin: 14px 0 0; }
+  .tab { font-size: clamp(12px, .8vw + 9px, 13px); padding: clamp(6px, 1.4vw, 8px) clamp(10px, 2vw, 14px); background: #3a3a3a; color: #ddd; border: 3px solid #222; cursor: pointer; flex: 1 1 auto; text-align: center; }
+  .tab.active { background: #6f8f6f; color: #fff; box-shadow: inset 2px 2px 0 #a6c9a6; }
+  .tabpane { display: none; }
+  .tabpane.active { display: block; }
+  .muted { color: #9a9a9a; font-size: clamp(11px, .7vw + 8px, 13px); }
+  hr { border: none; border-top: 3px solid #3a3a3a; margin: 22px 0; }
+  footer { text-align: center; color: #8f8f8f; font-size: clamp(11px, .7vw + 8px, 12.5px); margin-top: 30px; }
+  ul, ol { padding-left: clamp(18px, 5vw, 26px); }
+  li { margin: .25em 0; }
+
+  /* ---------- phones / small screens ---------- */
+  @media (max-width: 780px) {
+    .kv { grid-template-columns: 1fr; }
+    .kv b { display: block; margin-top: 4px; }
+    table { min-width: 0; }
+    thead { display: none; }
+    table, table tbody, table tr, table td { display: block; width: 100%; }
+    table tr { border: 2px solid #3b3b3b; margin: 0 0 10px; padding: 4px 8px; background: #dcdcdc; }
+    .panel table tr { background: #dcdcdc; }
+    .panel.dark table tr { background: #333; }
+    table td { border: none; padding: 4px 0; background: transparent !important; }
+    table td::before {
+      content: attr(data-label);
+      display: block;
+      font-size: clamp(10px, 2.4vw, 11px);
+      color: #5a5a5a;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+    }
+    table td:first-child { font-weight: bold; }
+    table td:first-child::before { display: none; }
+    table td:empty { display: none; }
+  }
+  @media (max-width: 420px) {
+    .panel { box-shadow: inset 2px 2px 0 var(--panel-light), inset -2px -2px 0 var(--panel-dark), 3px 3px 0 rgba(0,0,0,.45); }
+    .panel.dark { box-shadow: inset 2px 2px 0 #4a4a4a, inset -2px -2px 0 #141414, 3px 3px 0 rgba(0,0,0,.45); }
+    .actions .btn, .actions button { flex: 1 1 100%; }
+  }
+  ul { padding-left: 22px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="panel dark">
+    <div class="hero"><img class="hero-logo" src="/logo.png" alt="WhatsApp logo"><h1 class="mc-title">WaMC %VERSION%</h1></div>
+    <p style="margin:4px 0 0">
+      Server <b>Webhook</b>, <b>REST</b>, dan <b>WebSocket</b> untuk bridge
+      <span style="color:#55ff55">WhatsApp ⇄ Minecraft</span>.
+      Plugin ini tidak menyambung ke WhatsApp sendiri — proses <b>Baileys</b> (Node.js) yang memanggil endpoint di bawah.
+    </p>
+    <div class="kv" style="margin-top:14px">
+      <b>Base URL</b><span>%BASE_URL%</span>
+      <b>Listen</b><span>%BIND%:%PORT%</span>
+      <b>mc-to-wa</b><span id="flag-mc">…</span>
+      <b>wa-to-mc</b><span id="flag-wa">…</span>
+      <b>Auth</b><span><code>plugins/WaMC/auth.secret</code> · <code>/wamc token</code></span>
+    </div>
+  </div>
+
+  <!-- ============ live status ============ -->
+  <div class="panel">
+    <h2>Panel Status (live)</h2>
+    <p class="muted" style="margin-top:0">
+      Token tidak pernah dikirim ke mana pun selain server ini, dan hanya disimpan di browser kamu (localStorage).
+    </p>
+    <div class="grid two">
+      <div>
+        <label class="muted" for="token">Token API</label>
+        <input id="token" type="password" placeholder="tempel token dari /wamc token">
+      </div>
+      <div style="align-self:end; display:flex; gap:8px; flex-wrap:wrap">
+        <button class="btn green" onclick="loadStatus()">Cek status</button>
+        <button class="btn aqua" onclick="api('/api/v1/players')">Players</button>
+        <button class="btn aqua" onclick="api('/api/v1/events?limit=10')">Events</button>
+        <button onclick="api('/health')">Health</button>
+      </div>
+    </div>
+    <pre id="out" style="margin-top:14px; min-height:120px">Klik "Cek status" untuk memuat data.</pre>
+  </div>
+
+  <!-- ============ quick start ============ -->
+  <div class="panel dark">
+    <h2 class="mc-title" style="font-size:18px">Quick start</h2>
+    <ol>
+      <li>Ambil token: <code>/wamc token</code> (atau baca <code>plugins/WaMC/auth.secret</code>).</li>
+      <li>Hubungkan Baileys ke <code>%BASE_URL_WS%/ws</code> dengan header <code>X-WaMC-Token</code>.</li>
+      <li>Kirim pesan WhatsApp ke Minecraft lewat <code>POST /webhook</code>.</li>
+      <li>Event Minecraft (chat, join, advancement, death, start/stop) otomatis mengalir ke WS.</li>
+    </ol>
+  </div>
+
+  <!-- ============ endpoints ============ -->
+  <div class="panel">
+    <h2>Endpoint</h2>
+    <div class="table-wrap">
+  <table>
+<tr><th>Method</th><th>Path</th><th>Auth</th><th>Fungsi</th></tr>
+<tr><td data-label="Method"><span class="tag get">GET</span></td><td data-label="Path"><code>/</code></td><td data-label="Auth"><span class="tag pub">publik</span></td><td data-label="Fungsi">Halaman dokumentasi ini</td></tr>
+<tr><td data-label="Method"><span class="tag get">GET</span></td><td data-label="Path"><code>/health</code></td><td data-label="Auth"><span class="tag pub">publik</span></td><td data-label="Fungsi"><code>{"ok":true,"plugin":"WaMC",…}</code></td></tr>
+<tr><td data-label="Method"><span class="tag get">GET</span></td><td data-label="Path"><code>/pack.zip</code></td><td data-label="Auth"><span class="tag pub">publik</span></td><td data-label="Fungsi">Resource pack logo WhatsApp</td></tr>
+<tr><td data-label="Method"><span class="tag get">GET</span></td><td data-label="Path"><code>/logo.png</code></td><td data-label="Auth"><span class="tag pub">publik</span></td><td data-label="Fungsi">Logo yang dipakai di chat</td></tr>
+<tr><td data-label="Method"><span class="tag post">POST</span></td><td data-label="Path"><code>/webhook</code></td><td data-label="Auth"><span class="tag auth">token</span></td><td data-label="Fungsi">WhatsApp → Minecraft (alias <code>/api/v1/webhook</code>, <code>/api/v1/message</code>)</td></tr>
+<tr><td data-label="Method"><span class="tag post">POST</span></td><td data-label="Path"><code>/api/v1/broadcast</code></td><td data-label="Auth"><span class="tag auth">token</span></td><td data-label="Fungsi">Kirim pengumuman ke chat Minecraft</td></tr>
+<tr><td data-label="Method"><span class="tag get">GET</span></td><td data-label="Path"><code>/api/v1/status</code></td><td data-label="Auth"><span class="tag auth">token</span></td><td data-label="Fungsi">Status server, WS clients, flags</td></tr>
+<tr><td data-label="Method"><span class="tag get">GET</span></td><td data-label="Path"><code>/api/v1/players</code></td><td data-label="Auth"><span class="tag auth">token</span></td><td data-label="Fungsi">Pemain online</td></tr>
+<tr><td data-label="Method"><span class="tag get">GET</span></td><td data-label="Path"><code>/api/v1/events?limit=25</code></td><td data-label="Auth"><span class="tag auth">token</span></td><td data-label="Fungsi">Event terakhir (10–200)</td></tr>
+<tr><td data-label="Method"><span class="tag get">GET</span></td><td data-label="Path"><code>/ws</code></td><td data-label="Auth"><span class="tag auth">token</span></td><td data-label="Fungsi">Stream event (WebSocket)</td></tr>
+  </table>
+  </div>
+    <h2 style="font-size:17px; margin-top:18px">Auth</h2>
+    <div class="table-wrap">
+  <table>
+<tr><th>Cara</th><th>Contoh</th></tr>
+<tr><td data-label="Cara">Header (disarankan)</td><td data-label="Contoh"><code>Authorization: Bearer &lt;token&gt;</code></td></tr>
+<tr><td data-label="Cara">Header alternatif</td><td data-label="Contoh"><code>X-WaMC-Token: &lt;token&gt;</code></td></tr>
+<tr><td data-label="Cara">Query (jika diizinkan config)</td><td data-label="Contoh"><code>?token=&lt;token&gt;</code></td></tr>
+  </table>
+  </div>
+    <p class="muted">Token dibuat otomatis di <code>auth.secret</code> saat start pertama. Ubah dengan <code>/wamc token regenerate</code>.</p>
+  </div>
+
+  <!-- ============ webhook ============ -->
+  <div class="panel dark">
+    <h2 class="mc-title" style="font-size:18px">POST /webhook — WhatsApp → Minecraft</h2>
+    <pre><button class="btn copy" onclick="copyPre(this)">copy</button>{
+  "sender": "628123456789",
+  "senderName": "Budi",
+  "chatId": "120363415549469918@g.us",
+  "chatName": "Ingame Chat",
+  "isGroup": true,
+  "message": "halo semua",
+  "type": "text",
+  "timestamp": 1797497935
+}</pre>
+    <p style="margin-bottom:6px">Balasan:</p>
+    <pre><button class="btn copy" onclick="copyPre(this)">copy</button>{ "ok": true, "delivered": 3, "group": true }</pre>
+    <p class="muted">
+      Alias field yang diterima: <code>from</code>, <code>text</code>, <code>body</code>, <code>chat</code>,
+      <code>groupName</code>, <code>pushName</code>, <code>isGroup</code>. Body boleh JSON, form-urlencoded, atau query string.
+    </p>
+  </div>
+
+  <!-- ============ events ============ -->
+  <div class="panel">
+    <h2>Event Minecraft → WhatsApp (WebSocket <code>/ws</code>)</h2>
+    <div class="table-wrap">
+  <table>
+<tr><th><code>type</code></th><th>Kapan</th><th><code>data</code></th></tr>
+<tr><td data-label="type"><code>server_start</code></td><td data-label="Kapan">server menyala</td><td data-label="data"><code>players, version, port</code></td></tr>
+<tr><td data-label="type"><code>server_stop</code></td><td data-label="Kapan">server dimatikan</td><td data-label="data"><code>players, reason, uptime</code></td></tr>
+<tr><td data-label="type"><code>chat</code></td><td data-label="Kapan">pemain chat</td><td data-label="data"><code>player, uuid, world, message, formatted</code></td></tr>
+<tr><td data-label="type"><code>player_join</code></td><td data-label="Kapan">pemain masuk</td><td data-label="data"><code>player, uuid, world, first_time, formatted</code></td></tr>
+<tr><td data-label="type"><code>advancement</code></td><td data-label="Kapan">advancement didapat</td><td data-label="data"><code>player, advancement, advancement_key, formatted</code></td></tr>
+<tr><td data-label="type"><code>player_death</code></td><td data-label="Kapan">pemain mati</td><td data-label="data"><code>player, message, cause, killer, formatted</code></td></tr>
+  </table>
+  </div>
+    <p><code>formatted</code> sudah dirender dari <code>mc-to-wa.*</code> di config — kirim apa adanya ke WhatsApp.</p>
+    <pre><button class="btn copy" onclick="copyPre(this)">copy</button>{
+  "type": "chat", "id": 12, "time": 1797497935000, "server": "Paper",
+  "data": {
+    "player": "Steve", "uuid": "069a79f4-…", "world": "minecraft:overworld",
+    "message": "halo", "formatted": "*Steve*: halo"
+  }
+}</pre>
+    <p style="margin-bottom:6px">Pesan dari client ke server:</p>
+    <pre><button class="btn copy" onclick="copyPre(this)">copy</button>{ "type": "ping" }
+{ "type": "message", "sender": "62811", "senderName": "Budi", "message": "tes" }</pre>
+  </div>
+
+  <!-- ============ examples ============ -->
+  <div class="panel dark">
+    <h2 class="mc-title" style="font-size:18px">Contoh implementasi klien</h2>
+    <div class="tabs">
+      <div class="tab active" data-tab="baileys">Baileys (Node.js)</div>
+      <div class="tab" data-tab="browser">Web (Browser JS)</div>
+      <div class="tab" data-tab="curl">cURL</div>
+      <div class="tab" data-tab="python">Python</div>
+    </div>
+
+    <div class="tabpane active" id="tab-baileys">
+      <p class="muted">Sambungkan Baileys <code>7.x</code> ke WS, lalu teruskan pesan masuk ke <code>/webhook</code>.</p>
+      <pre><button class="btn copy" onclick="copyPre(this)">copy</button>const WebSocket = require('ws');
+
+const HOST  = '%HOST%';
+const PORT  = %PORT%;
+const TOKEN = process.env.WAMC_TOKEN;           // plugins/WaMC/auth.secret
+
+// ---- Minecraft -> WhatsApp ----
+const ws = new WebSocket(`ws://${HOST}:${PORT}/ws`, {
+  headers: { 'X-WaMC-Token': TOKEN },
+});
+ws.on('message', (raw) => {
+  const event = JSON.parse(raw.toString());
+  if (event.type === 'ping') return;
+  const text = event.data && event.data.formatted;
+  if (text) console.log('[WA] kirim ke grup:', text);   // sock.sendMessage(groupJid, { text })
+});
+
+// ---- WhatsApp -> Minecraft ----
+async function toMinecraft(msg) {
+  await fetch(`http://${HOST}:${PORT}/webhook`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({
+      sender: msg.key.remoteJid,
+      senderName: msg.pushName || 'WhatsApp',
+      chatId: msg.key.remoteJid,
+      chatName: msg.isGroup ? 'Ingame Chat' : '',
+      isGroup: !!msg.isGroup,
+      message: msg.text,
+      type: 'text',
+    }),
+  });
+}</pre>
+    </div>
+
+    <div class="tabpane" id="tab-browser">
+      <pre><button class="btn copy" onclick="copyPre(this)">copy</button>&lt;script&gt;
+const token = localStorage.getItem('wamc-token');
+const ws = new WebSocket(`ws://%HOST%:%PORT%/ws?token=${token}`);
+
+ws.onmessage = (e) => {
+  const event = JSON.parse(e.data);
+  if (event.type !== 'ping') console.log(event.type, event.data);
+};
+
+async function kirimKeMinecraft(text) {
+  await fetch('/webhook', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-WaMC-Token': token },
+    body: JSON.stringify({ sender: 'web', senderName: 'Web', message: text }),
+  });
+}
+&lt;/script&gt;</pre>
+    </div>
+
+    <div class="tabpane" id="tab-curl">
+      <pre><button class="btn copy" onclick="copyPre(this)">copy</button>TOKEN=$(head -1 plugins/WaMC/auth.secret)
+
+# WhatsApp -> Minecraft
+curl -X POST %BASE_URL%/webhook \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"sender":"628123","senderName":"Budi","chatName":"Ingame Chat","isGroup":true,"message":"halo dari curl"}'
+
+# status, players, events
+curl -H "X-WaMC-Token: $TOKEN" %BASE_URL%/api/v1/status
+curl -H "X-WaMC-Token: $TOKEN" %BASE_URL%/api/v1/players
+curl -H "X-WaMC-Token: $TOKEN" "%BASE_URL%/api/v1/events?limit=5"</pre>
+    </div>
+
+    <div class="tabpane" id="tab-python">
+      <pre><button class="btn copy" onclick="copyPre(this)">copy</button>import json, requests, websocket
+
+BASE, TOKEN = "%BASE_URL%", open("auth.secret").read().strip()
+HEAD = {"X-WaMC-Token": TOKEN}
+
+def wa_to_mc(sender, name, text, group=None):
+    requests.post(f"{BASE}/webhook", headers=HEAD, timeout=5, json={
+        "sender": sender, "senderName": name, "message": text,
+        "chatName": group or "", "isGroup": bool(group),
+    })
+
+ws = websocket.create_connection(f"ws://%HOST%:%PORT%/ws", header=[f"X-WaMC-Token: {TOKEN}"])
+while True:
+    event = json.loads(ws.recv())
+    if event["type"] == "ping":
+        continue
+    print("MC -> WA:", event["data"].get("formatted"))</pre>
+    </div>
+  </div>
+
+  <!-- ============ formatting ============ -->
+  <div class="panel">
+    <h2>Format chat</h2>
+    <p><b>wa-to-mc</b> mendukung 4 sintaks sekaligus, dan placeholder PlaceholderAPI:</p>
+    <div class="table-wrap">
+  <table>
+<tr><th>Sintaks</th><th>Contoh</th></tr>
+<tr><td data-label="Sintaks">MiniMessage</td><td data-label="Contoh"><code>&lt;green&gt;</code> <code>&lt;bold&gt;</code> <code>&lt;#RRGGBB&gt;</code></td></tr>
+<tr><td data-label="Sintaks">Legacy</td><td data-label="Contoh"><code>&amp;a</code> <code>&amp;l</code> <code>§c</code></td></tr>
+<tr><td data-label="Sintaks">Hex tradisional</td><td data-label="Contoh"><code>&amp;#FFAA00</code></td></tr>
+<tr><td data-label="Sintaks">Hex tradisional panjang</td><td data-label="Contoh"><code>&amp;x&amp;F&amp;F&amp;A&amp;A&amp;0&amp;0</code></td></tr>
+<tr><td data-label="Sintaks">PlaceholderAPI <span class="muted">(jika terpasang)</span></td><td data-label="Contoh"><code>%player_name%</code>, <code>%server_online%</code>, …</td></tr>
+  </table>
+  </div>
+    <p>
+      Prefix <code>&amp;7[logo&amp;7]</code> <b>selalu</b> ditambahkan dan tidak bisa diubah. Logo PNG tampil
+      lewat resource pack (<code>/pack.zip</code>); pemain yang menolak pack melihat fallback teks.
+    </p>
+    <pre><button class="btn copy" onclick="copyPre(this)">copy</button>wa-to-mc:
+  chat: "&#FFAA00{sender}&7: &a{message}   %player_name%"
+  group-chat: "&lt;gray&gt;[{chat}]&lt;/gray&gt; &lt;#55FFFF&gt;{sender}&lt;reset&gt;: &lt;green&gt;{message}&lt;/green&gt;"
+
+mc-to-wa:
+  chat: "*{player}*: {message}"
+  death: "*{player}* mati: {message} ({cause})"</pre>
+    <p class="muted">Placeholder wa-to-mc: <code>{sender} {sender_id} {chat} {chat_id} {message} {type} {time} {server}</code></p>
+  </div>
+
+  <!-- ============ on/off ============ -->
+  <div class="panel dark">
+    <h2 class="mc-title" style="font-size:18px">Menyalakan / mematikan arah bridge</h2>
+    <p>Bisa diubah kapan saja di <code>config.yml</code>, lalu jalankan <code>/wamc reload</code> — tanpa restart server.</p>
+    <pre><button class="btn copy" onclick="copyPre(this)">copy</button>mc-to-wa:
+  enabled: true    # chat/join/advancement/death/start/stop -> WhatsApp (WS)
+
+wa-to-mc:
+  enabled: true    # WhatsApp -> chat Minecraft (+ /api/v1/broadcast)</pre>
+    <p class="muted">Status keduanya tampil di panel live di atas dan di <code>GET /api/v1/status</code>.</p>
+  </div>
+
+  <!-- ============ troubleshooting ============ -->
+  <div class="panel">
+    <h2>Troubleshooting</h2>
+    <div class="table-wrap">
+  <table>
+<tr><th>Gejala</th><th>Solusi</th></tr>
+<tr><td data-label="Gejala"><code>401 Unauthorized</code></td><td data-label="Solusi">Token salah. <code>/wamc token</code> lalu samakan di klien.</td></tr>
+<tr><td data-label="Gejala"><code>429 Too Many Requests</code></td><td data-label="Solusi">Rate limit 240 request / 10 detik per IP.</td></tr>
+<tr><td data-label="Gejala"><code>404</code></td><td data-label="Solusi">Path salah — lihat tabel endpoint di atas.</td></tr>
+<tr><td data-label="Gejala">Pesan tidak muncul di chat</td><td data-label="Solusi"><code>wa-to-mc.enabled</code> harus <code>true</code>; cek juga <code>delivered</code> di balasan <code>/webhook</code>.</td></tr>
+<tr><td data-label="Gejala">Event tidak sampai ke Baileys</td><td data-label="Solusi">Cek <code>ws_clients</code> di <code>/api/v1/status</code>, dan <code>mc-to-wa.enabled</code>.</td></tr>
+<tr><td data-label="Gejala">Pemain tidak melihat logo</td><td data-label="Solusi">Isi <code>server.public-host</code> supaya <code>/pack.zip</code> bisa diunduh pemain.</td></tr>
+<tr><td data-label="Gejala">Port tidak bisa dibuka</td><td data-label="Solusi">Ubah <code>server.bind</code>/<code>server.port</code>, cek firewall, restart server.</td></tr>
+  </table>
+  </div>
+  </div>
+
+  <footer>
+    WaMC %VERSION% · Webhook / REST / WebSocket bridge · halaman ini dilayani langsung oleh plugin
+  </footer>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const tokenInput = $('token');
+  tokenInput.value = localStorage.getItem('wamc-token') || '';
+  tokenInput.addEventListener('input', () => localStorage.setItem('wamc-token', tokenInput.value));
+
+  function headers() {
+    const t = tokenInput.value.trim();
+    return t ? { 'X-WaMC-Token': t } : {};
+  }
+
+  async function api(path) {
+    const out = $('out');
+    out.textContent = 'memuat ' + path + ' …';
+    try {
+      const res = await fetch(path, { headers: headers() });
+      const text = await res.text();
+      try { out.textContent = JSON.stringify(JSON.parse(text), null, 2); }
+      catch (e) { out.textContent = res.status + ' ' + text; }
+    } catch (e) {
+      out.textContent = 'error: ' + e.message;
+    }
+  }
+
+  async function loadStatus() {
+    await api('/api/v1/status');
+    try {
+      const res = await fetch('/api/v1/status', { headers: headers() });
+      if (res.ok) {
+        const s = await res.json();
+        $('flag-mc').innerHTML = s.mc_to_wa
+          ? '<span class="state-on">aktif</span>' : '<span class="state-off">nonaktif</span>';
+        $('flag-wa').innerHTML = s.wa_to_mc
+          ? '<span class="state-on">aktif</span>' : '<span class="state-off">nonaktif</span>';
+      }
+    } catch (e) { /* panel sudah menampilkan error */ }
+  }
+
+  function copyPre(button) {
+    const text = button.parentElement.innerText.replace(/^copy\s*/, '');
+    navigator.clipboard.writeText(text).then(() => {
+      const old = button.textContent;
+      button.textContent = 'tersalin!';
+      setTimeout(() => button.textContent = old, 1200);
+    });
+  }
+
+  document.querySelectorAll('.tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach((t) => t.classList.remove('active'));
+      document.querySelectorAll('.tabpane').forEach((p) => p.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+    });
+  });
+
+  fetch('/health').then(r => r.json()).then(s => {
+    document.title = 'WaMC ' + s.version + ' — WhatsApp ⇄ Minecraft Bridge API';
+  }).catch(() => {});
+</script>
+</body>
+</html>

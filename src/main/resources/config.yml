@@ -1,0 +1,124 @@
+# ==========================================================================
+#  WaMC 1.0.6 — server Webhook / REST / WebSocket untuk bridge
+#  WhatsApp <-> Minecraft.
+#
+#  Plugin ini TIDAK menyambung ke WhatsApp sendiri. Proses Baileys (Node.js)
+#  yang memanggil endpoint di bawah; token autentikasi ada di auth.secret.
+#
+#  Endpoint:
+#    POST /webhook          WhatsApp -> Minecraft (alias: /api/v1/webhook, /api/v1/message)
+#    POST /api/v1/broadcast  kirim pengumuman ke chat Minecraft
+#    GET  /api/v1/status     status server
+#    GET  /api/v1/players    daftar pemain online
+#    GET  /api/v1/events     event terakhir (default 25)
+#    GET  /ws               WebSocket: chat, player_join, advancement, player_death,
+#                           server_start, server_stop
+#    GET  /health           health check (tanpa token)
+#    GET  /pack.zip         resource pack logo (tanpa token)
+#
+#  Auth: Authorization: Bearer <token>  atau  X-WaMC-Token: <token>
+#        (opsional ?token=<token> bila auth.allow-query-token: true)
+# ==========================================================================
+
+server:
+  # Alamat bind. "0.0.0.0" = semua interface, "127.0.0.1" = hanya lokal
+  # (pakai ini bila Baileys berjalan di mesin yang sama).
+  bind: "0.0.0.0"
+  port: 8891
+
+  # Batas koneksi bersamaan dan client WebSocket.
+  max-connections: 256
+  max-ws-clients: 64
+
+  # Host publik yang bisa diakses pemain (untuk resource pack logo).
+  # Contoh: "play.contoh.com" atau "203.0.113.5" — tanpa http:// dan tanpa port.
+  # Kosong = resource pack tidak dikirim, chat memakai fallback teks.
+  public-host: ""
+
+docs:
+  # Halaman dokumentasi di http://host:port/ (browser) dan /docs.
+  # false = halaman HTML dimatikan; "/" hanya mengembalikan JSON index.
+  enabled: true
+
+auth:
+  # Token dibuat otomatis di plugins/WaMC/auth.secret saat start pertama.
+  # Boleh diubah manual (satu baris berisi token) atau via /wamc token regenerate.
+  # true = token juga diterima lewat ?token= (praktis untuk client WS di browser).
+  allow-query-token: true
+
+# --------------------------------------------------------------------------
+#  Minecraft -> WhatsApp
+# --------------------------------------------------------------------------
+mc-to-wa:
+  enabled: true
+
+  # Opsional: selain WebSocket, semua event juga di-POST ke URL ini sebagai JSON
+  # (header X-WaMC-Token berisi token yang sama).
+  webhook-url: ""
+
+  # Beberapa plugin chat membatalkan AsyncChatEvent lalu menyiarkannya ulang
+  # (DiscordSRV menyebut ini "chat plugins").
+  #   false (default) = pesan tetap di-relay meski event dibatalkan (bridge tetap jalan)
+  #   true            = hormati pembatalan (pesan yang di-mute/difilter tidak masuk WhatsApp)
+  respect-chat-plugins: false
+
+  # Format pesan WhatsApp. Placeholder: {player} {uuid} {world} {server} {time}
+  # {online} {message} {advancement} {cause} {killer}
+  chat: "*{player}*: {message}"
+  join: "*{player}* bergabung ke server"
+  first-join: "*{player}* baru pertama kali bermain di server"
+  advancement: "*{player}* mendapatkan advancement *{advancement}*"
+  death: "*{player}* mati: {message} ({cause})"
+  server-start: "Server *{server}* menyala"
+  server-stop: "Server *{server}* dimatikan"
+
+# --------------------------------------------------------------------------
+#  WhatsApp -> Minecraft
+# --------------------------------------------------------------------------
+wa-to-mc:
+  enabled: true
+
+  # Mendukung MiniMessage (<green>, <bold>), legacy (&a / §a),
+  # hex tradisional (&#RRGGBB atau &x&R&R&G&G&B&B) dan <#RRGGBB>.
+  # Prefix &7[logo&7] SELALU ditambahkan di depan dan tidak bisa diubah.
+  # Placeholder: {sender} {sender_id} {chat} {chat_id} {message} {type}
+  #              {time} {server}
+  chat: "&f{sender}&7: &f{message}"
+  group-chat: "&7[{chat}] &f{sender}&7: &f{message}"
+
+  keep-newlines: false
+  max-length: 240
+  broadcast-console: true
+
+  # Dukungan PlaceholderAPI (opsional; hanya aktif bila plugin PAPI terpasang).
+  # Placeholder dievaluasi per pemain, jadi format bisa memakai %player_name%,
+  # %server_online%, %vault_eco_balance%, dll.
+  placeholderapi: true
+
+# --------------------------------------------------------------------------
+#  Logo WhatsApp di chat (bitmap font glyph lewat resource pack)
+# --------------------------------------------------------------------------
+logo:
+  enabled: true
+  # Kirim resource pack ke pemain saat join. Tanpa pack, prefix memakai teks.
+  resource-pack: true
+  fallback-text: "WA"
+  prompt: "WaMC menambahkan logo WhatsApp di chat"
+
+  # Format resource pack; rentang lebar supaya jalan di 1.20.3 - 26.x.
+  pack-format: 22
+  supported-min: 15
+  supported-max: 999
+
+  # URL lengkap pack (opsional). Kosong = http://<server.public-host>:<port>/pack.zip
+  url: ""
+
+  # Log status resource pack per pemain (berguna saat setup pertama).
+  log-pack-status: true
+
+events:
+  # Jumlah event terakhir yang disimpan untuk GET /api/v1/events.
+  log-size: 200
+
+messages:
+  prefix: "&7[&bWaMC&7] &r"

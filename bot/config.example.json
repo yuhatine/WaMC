@@ -1,0 +1,46 @@
+{
+  "wamc": {
+    "host": "vanilla.chat.smp.yuhatine.cv",
+    "port": 443,
+    "secure": true,
+    "token": "GANTI_DENGAN_TOKEN_DARI_/wamc_token",
+    "heartbeatMs": 30000,
+    "reconnect": {
+      "initialMs": 1000,
+      "maxMs": 30000
+    }
+  },
+  "whatsapp": {
+    "enabled": true,
+    "authFolder": "./auth",
+    "browser": "WaMC Bot",
+    "version": "auto",
+    "pairing": {
+      "mode": "phone",
+      "phone": "62XXXXXXXXXX"
+    },
+    "markOnline": true,
+    "syncFullHistory": false
+  },
+  "relay": {
+    "waToMc": {
+      "enabled": true,
+      "chats": [
+        "*"
+      ],
+      "skipFromMe": true,
+      "skipMedia": false,
+      "mediaLabel": "[{type}]"
+    },
+    "mcToWa": {
+      "enabled": true,
+      "target": "120363...@g.us",
+      "ignore": [],
+      "minIntervalMs": 900,
+      "maxQueue": 200
+    }
+  },
+  "log": {
+    "level": "info"
+  }
+}

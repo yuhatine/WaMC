@@ -1,0 +1,22 @@
+name: WaMC
+version: '${project.version}'
+main: cv.yuhtine.wamc.WaMCPlugin
+api-version: '1.20'
+author: Yuhtine
+description: Webhook / REST / WebSocket server for the WhatsApp <-> Minecraft chat bridge
+softdepend:
+  - PlaceholderAPI
+
+commands:
+  wamc:
+    description: WaMC status, token, and test helpers
+    usage: /wamc [status|reload|token|test|help]
+    aliases:
+      - wa
+    permission: wamc.admin
+    permission-message: '&cYou do not have permission to use WaMC.'
+
+permissions:
+  wamc.admin:
+    description: Access the /wamc command
+    default: op

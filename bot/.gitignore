@@ -1,0 +1,7 @@
+node_modules/
+auth/
+logs/
+.env
+config.local.json
+config.json
+*.log
