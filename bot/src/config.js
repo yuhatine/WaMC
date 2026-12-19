@@ -4,10 +4,23 @@ import path from 'node:path';
 /** Defaults — every key can be overridden by config.json or environment variables. */
 export const DEFAULTS = {
   wamc: {
+    // Mode satu server (dipakai bila wamc.connections kosong)
     host: '127.0.0.1',
     port: 8891,
     secure: false, // true -> wss:// + https://
     token: '',
+
+    // Mode multi-connections: isi array ini untuk terhubung ke lebih dari satu server WaMC.
+    // Contoh:
+    //   [{ "name": "Survival", "host": "survival.example.com", "port": 443, "secure": true, "token": "..." },
+    //    { "name": "Creative", "host": "creative.example.com", "port": 443, "secure": true, "token": "..." }]
+    // Jika diisi, host/port/secure/token di atas diabaikan.
+    connections: [],
+
+    // Prefix penanda server di chat WhatsApp — hanya aktif saat mode multi-connections dipakai.
+    // Placeholder: {name} {host} {port}. Kosongkan ("") untuk tanpa prefix.
+    labelFormat: '[{name}] ',
+
     heartbeatMs: 30000,
     reconnect: { initialMs: 1000, maxMs: 30000 },
   },
@@ -27,6 +40,10 @@ export const DEFAULTS = {
       skipFromMe: true,
       skipMedia: false, // true -> lampiran diganti label teks, tidak dikirim ke MC
       mediaLabel: '[{type}]',
+      // Pesan WhatsApp dikirim ke semua koneksi WaMC? (mode multi-connections)
+      relayToAll: true,
+      // Bila relayToAll=false: { "<chatId>": "NamaKoneksi" } atau { "<chatId>": ["A", "B"] }
+      routes: {},
     },
     mcToWa: {
       enabled: true,
@@ -85,6 +102,37 @@ function envOverrides(env) {
   return out;
 }
 
+/** Validates and normalises the multi-connection list. */
+function normalizeConnections(config) {
+  const raw = Array.isArray(config.wamc.connections) ? config.wamc.connections : [];
+  const list = raw
+    .filter((entry) => entry && typeof entry === 'object')
+    .map((entry, index) => {
+      const secure = Boolean(entry.secure ?? false);
+      const defaultPort = secure ? 443 : 8891;
+      return {
+        name: String(entry.name ?? `server${index + 1}`).trim(),
+        host: String(entry.host ?? '').trim(),
+        port: Number(entry.port) || defaultPort,
+        secure,
+        token: String(entry.token ?? '').trim(),
+      };
+    })
+    .filter((entry) => entry.host.length > 0);
+
+  const names = new Set();
+  for (const entry of list) {
+    if (names.has(entry.name)) {
+      throw new Error(`nama koneksi ganda: "${entry.name}" — tiap entri wamc.connections butuh nama unik`);
+    }
+    names.add(entry.name);
+    if (!entry.token) {
+      throw new Error(`koneksi "${entry.name}" di wamc.connections belum diisi token`);
+    }
+  }
+  return list;
+}
+
 export async function loadConfig({ argv = process.argv.slice(2), cwd = process.cwd() } = {}) {
   loadEnvFile(path.join(cwd, '.env'));
 
@@ -106,13 +154,19 @@ export async function loadConfig({ argv = process.argv.slice(2), cwd = process.c
   config.wamc.host = String(config.wamc.host || '').trim();
   config.wamc.port = Number(config.wamc.port) || 8891;
   config.wamc.token = String(config.wamc.token || '').trim();
+  config.wamc.labelFormat = String(config.wamc.labelFormat ?? '[{name}] ');
+  config.wamc.connections = normalizeConnections(config);
+
   config.whatsapp.authFolder = path.resolve(cwd, config.whatsapp.authFolder || './auth');
   config.whatsapp.pairing.phone = String(config.whatsapp.pairing.phone || '').replace(/[^0-9]/g, '');
   config.whatsapp.pairing.mode = config.whatsapp.pairing.mode === 'qr' ? 'qr' : 'phone';
+
   config.relay.waToMc.chats = (config.relay.waToMc.chats ?? ['*']).map(String);
+  config.relay.waToMc.relayToAll = config.relay.waToMc.relayToAll !== false;
+  config.relay.waToMc.routes = isPlainObject(config.relay.waToMc.routes) ? config.relay.waToMc.routes : {};
   config.relay.mcToWa.ignore = (config.relay.mcToWa.ignore ?? []).map(String);
 
-  if (!config.wamc.token) {
+  if (!config.wamc.connections.length && !config.wamc.token) {
     throw new Error(
       'token WaMC belum diisi. Ambil dengan "/wamc token" di server, lalu isi '
       + 'wamc.token di config.json atau set WAMC_TOKEN.',
@@ -125,21 +179,38 @@ export async function loadConfig({ argv = process.argv.slice(2), cwd = process.c
   return { config, configPath };
 }
 
+/** true bila wamc.connections dipakai (mode multi-connections aktif). */
+export function isMulti(config) {
+  return config.wamc.connections.length > 0;
+}
+
+/** Daftar koneksi efektif: dari wamc.connections, atau satu koneksi dari wamc.host/port/secure/token. */
+export function connectionList(config) {
+  if (config.wamc.connections.length) return config.wamc.connections;
+  return [{
+    name: 'WaMC',
+    host: config.wamc.host,
+    port: config.wamc.port,
+    secure: config.wamc.secure,
+    token: config.wamc.token,
+  }];
+}
+
 /** Omits the port when it is the scheme default (80/443) — cleaner reverse-proxy URLs. */
-function authority(config) {
-  const scheme = config.wamc.secure ? 'https' : 'http';
-  const defaultPort = config.wamc.secure ? 443 : 80;
-  const port = Number(config.wamc.port) && Number(config.wamc.port) !== defaultPort
-    ? `:${config.wamc.port}`
+function authority(connection) {
+  const scheme = connection.secure ? 'https' : 'http';
+  const defaultPort = connection.secure ? 443 : 80;
+  const port = Number(connection.port) && Number(connection.port) !== defaultPort
+    ? `:${connection.port}`
     : '';
-  return { scheme, authority: `${scheme}://${config.wamc.host}${port}` };
+  return { scheme, authority: `${scheme}://${connection.host}${port}` };
 }
 
-export function baseUrl(config) {
-  return authority(config).authority;
+export function baseUrl(connection) {
+  return authority(connection).authority;
 }
 
-export function websocketUrl(config) {
-  const { scheme, authority: base } = authority(config);
+export function websocketUrl(connection) {
+  const { scheme, authority: base } = authority(connection);
   return `${base.replace(`${scheme}://`, scheme === 'https' ? 'wss://' : 'ws://')}/ws`;
 }

@@ -78,6 +78,58 @@ tes ke `/webhook`. Pesan itu akan muncul di chat Minecraft sebagai
 }
 ```
 
+### Multi-connections (lebih dari satu server)
+
+Isi `wamc.connections` untuk menghubungkan bot ke beberapa server WaMC sekaligus —
+misal server Survival dan Creative:
+
+```json
+{
+  "wamc": {
+    "connections": [
+      { "name": "Survival", "host": "survival.example.com", "port": 443, "secure": true, "token": "..." },
+      { "name": "Creative", "host": "creative.example.com", "port": 443, "secure": true, "token": "..." }
+    ],
+    "labelFormat": "[{name}] ",
+    "heartbeatMs": 30000
+  }
+}
+```
+
+Aturan:
+
+- Jika `wamc.connections` diisi, `wamc.host/port/secure/token` di atasnya **diabaikan**
+  (tiap entri punya `token` sendiri).
+- **Nama harus unik** — dipakai untuk log dan routing (`routes`).
+- **Prefix penanda server** (`wamc.labelFormat`, default `[{}] `): hanya aktif saat mode
+  multi-connections. Placeholder: `{name}`, `{host}`, `{port}`. Isi `""` untuk tanpa prefix.
+  Contoh chat yang masuk ke WhatsApp: `[Survival] *Steve*: halo`.
+
+#### Routing pesan WhatsApp → koneksi
+
+| Opsi | Perilaku |
+| --- | --- |
+| `relay.waToMc.relayToAll: true` (default) | Setiap pesan WhatsApp masuk ke **semua** koneksi |
+| `relay.waToMc.relayToAll: false` | Pesan hanya dikirim ke koneksi yang tercantum di `relay.waToMc.routes` |
+
+```json
+"routes": {
+  "120363000000000000@g.us": "Survival",        // grup Survival
+  "628123456789": ["Survival", "Creative"]      // DM diteruskan ke dua server
+}
+```
+
+Key `routes` adalah **chatId** (JID grup `...@g.us` atau nomor tanpa `+`). Bila tidak ada
+rute dan `relayToAll: false`, pesan dilewati dan dicatat di log. Nama koneksi yang tidak
+cocok juga akan tercatat sebagai error.
+
+#### `--test` untuk multi-connections
+
+`npm test` (atau `node src/index.js --test`) menguji **semua** koneksi: status + webhook
+ke tiap server, dengan prefix `[Nama]` di log.
+
+---
+
 ### Override lewat environment / `.env`
 
 | Variabel | Setara dengan |

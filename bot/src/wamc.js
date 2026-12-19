@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import WebSocket from 'ws';
-import { baseUrl, websocketUrl } from './config.js';
+import { baseUrl, connectionList, isMulti, websocketUrl } from './config.js';
 
 /**
  * WaMC transport: WebSocket event stream + REST calls.
@@ -8,10 +8,18 @@ import { baseUrl, websocketUrl } from './config.js';
  * Events: 'open' · 'event' (parsed WaMC event) · 'close' · 'reconnect' · 'error'
  */
 export class WaMcClient extends EventEmitter {
-  constructor({ config, logger }) {
+  /**
+   * @param {object} args.config konfigurasi global (heartbeat, reconnect, label)
+   * @param {object} args.logger logger induk
+   * @param {object} [args.connection] koneksi target (name/host/port/secure/token).
+   *   Default: satu koneksi dari wamc.host/port/secure/token.
+   */
+  constructor({ config, logger, connection }) {
     super();
     this.config = config;
-    this.logger = logger.child('wamc');
+    this.connection = connection ?? connectionList(config)[0];
+    const label = this.connection?.name && isMulti(config) ? `wamc:${this.connection.name}` : 'wamc';
+    this.logger = logger.child(label);
     this.ws = null;
     this.closed = false;
     this.connected = false;
@@ -22,15 +30,19 @@ export class WaMcClient extends EventEmitter {
     this.eventsReceived = 0;
   }
 
+  get name() {
+    return this.connection?.name ?? 'WaMC';
+  }
+
   start() {
     this.closed = false;
     this.connect();
   }
 
   connect() {
-    const url = websocketUrl(this.config);
+    const url = websocketUrl(this.connection);
     const ws = new WebSocket(url, {
-      headers: { 'X-WaMC-Token': this.config.wamc.token },
+      headers: { 'X-WaMC-Token': this.connection.token },
     });
     this.ws = ws;
 
@@ -133,12 +145,12 @@ export class WaMcClient extends EventEmitter {
 
   /** POST /webhook — WhatsApp message into Minecraft. */
   async postWebhook(payload) {
-    const url = `${baseUrl(this.config)}/webhook`;
+    const url = `${baseUrl(this.connection)}/webhook`;
     const response = await fetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-WaMC-Token': this.config.wamc.token,
+        'X-WaMC-Token': this.connection.token,
       },
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(15000),
@@ -156,9 +168,9 @@ export class WaMcClient extends EventEmitter {
 
   /** GET /api/v1/status (used by --test). */
   async getStatus() {
-    const url = `${baseUrl(this.config)}/api/v1/status`;
+    const url = `${baseUrl(this.connection)}/api/v1/status`;
     const response = await fetch(url, {
-      headers: { 'X-WaMC-Token': this.config.wamc.token },
+      headers: { 'X-WaMC-Token': this.connection.token },
       signal: AbortSignal.timeout(15000),
     });
     const text = await response.text();

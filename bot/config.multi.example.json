@@ -1,0 +1,55 @@
+{
+  "wamc": {
+    "connections": [
+      {
+        "name": "Survival",
+        "host": "survival.example.com",
+        "port": 443,
+        "secure": true,
+        "token": "TOKEN_DARI_/wamc_token"
+      },
+      {
+        "name": "Creative",
+        "host": "creative.example.com",
+        "port": 443,
+        "secure": true,
+        "token": "TOKEN_DARI_/wamc_token"
+      }
+    ],
+    "labelFormat": "[{name}] ",
+    "heartbeatMs": 30000,
+    "reconnect": { "initialMs": 1000, "maxMs": 30000 }
+  },
+  "whatsapp": {
+    "enabled": true,
+    "authFolder": "./auth",
+    "browser": "WaMC Bot",
+    "version": "auto",
+    "pairing": { "mode": "phone", "phone": "62XXXXXXXXXX" },
+    "markOnline": true,
+    "syncFullHistory": false
+  },
+  "relay": {
+    "waToMc": {
+      "enabled": true,
+      "chats": ["*"],
+      "skipFromMe": true,
+      "skipMedia": false,
+      "mediaLabel": "[{type}]",
+      "relayToAll": true,
+      "routes": {
+        "120363000000000000@g.us": "Survival",
+        "120363999999999999@g.us": "Creative",
+        "628123456789": ["Survival", "Creative"]
+      }
+    },
+    "mcToWa": {
+      "enabled": true,
+      "target": "120363000000000000@g.us",
+      "ignore": [],
+      "minIntervalMs": 900,
+      "maxQueue": 200
+    }
+  },
+  "log": { "level": "info" }
+}
