@@ -182,7 +182,8 @@ class WebSocketTest {
             for (int i = 0; i < 8; i++) {
                 RawWsClient client = RawWsClient.connect(s.port, "/ws", tokenHeader(s), 5000);
                 assertTrue(client.isUpgraded(), "client ke-" + i);
-                assertTrue(await(3000, () -> s.hub.size() == i + 1) > 0,
+                final int expectedSize = i + 1;
+                assertTrue(await(3000, () -> s.hub.size() == expectedSize) > 0,
                         "client ke-" + i + " harus terdaftar di hub");
                 clients.add(client);
             }
