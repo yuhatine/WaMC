@@ -1,0 +1,215 @@
+name: CI
+
+# Build, test, dan verifikasi kompatibilitas dijalankan di setiap push ke main,
+# setiap pull request, dan setiap tag v* (tag juga memicu pembuatan release).
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write          # release job
+  security-events: write   # CodeQL
+
+jobs:
+  # ---------------------------------------------------------------- build + test
+  test:
+    name: Build & test (JDK 25 + Node 22)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      # Node 22+ karena NodeInteropTest memakai WebSocket global + fetch
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build, unit & integration test
+        run: mvn -B -ntp clean verify
+
+      - name: Upload jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: WaMC-jar
+          path: target/WaMC-*.jar
+          if-no-files-found: error
+          retention-days: 14
+
+  # ---------------------------------------------------------------- bot client
+  bot:
+    name: Bot syntax check (Node 20)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bot
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: bot/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Syntax check
+        run: npm run check
+
+      - name: Validate example config
+        run: node -e "JSON.parse(require('fs').readFileSync('config.example.json','utf8')); console.log('config.example.json valid')"
+
+  # ------------------------------------------------- paper compatibility matrix
+  paper-compat:
+    name: Paper ${{ matrix.paper }} (Java ${{ matrix.java }})
+    runs-on: ubuntu-latest
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Versi minimum yang diuji + versi compile target (paper-api 1.20.3)
+          - paper: '1.20.4'
+            java: '21'
+          # Versi compile sebelumnya
+          - paper: '1.21.4'
+            java: '21'
+          # Versi terbaru (juga dipakai server produksi)
+          - paper: '26.4'
+            java: '25'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '${{ matrix.java }}'
+
+      - name: Build jar (skip tests, sudah dijalankan job test)
+        run: mvn -B -ntp -DskipTests package
+
+      - name: Download Paper ${{ matrix.paper }}
+        run: |
+          set -euo pipefail
+          mkdir -p server/plugins
+          URL=$(curl -fsSL "https://fill.papermc.io/v3/projects/paper/versions/${{ matrix.paper }}/builds" \
+            | python3 -c 'import sys,json; d=json.load(sys.stdin); print(d[0]["downloads"]["server:default"]["url"])')
+          echo "unduh $URL"
+          curl -fsSL -o server/paper.jar "$URL"
+          echo "eula=true" > server/eula.txt
+          cp target/WaMC-*.jar server/plugins/
+          ls -la server/plugins/
+
+      - name: Start server dan verifikasi endpoint
+        run: |
+          set -euo pipefail
+          cd server
+          (sleep 300; echo stop) | timeout 300 java -Xms512M -Xmx1536M -jar paper.jar --nogui > server.log 2>&1 &
+
+          for i in $(seq 1 90); do
+            sleep 2
+            if curl -fsS --max-time 2 http://127.0.0.1:8891/health >/dev/null 2>&1; then break; fi
+          done
+
+          echo "=== log plugin ==="
+          grep -E "WaMC|ERROR|Exception" server.log | tail -25 || true
+
+          echo "=== 1. /health tanpa token ==="
+          curl -fsS http://127.0.0.1:8891/health | grep -q '"ok":true'
+          curl -fsS http://127.0.0.1:8891/health | grep -q 'WaMC'
+
+          TOKEN=$(cat plugins/WaMC/auth.secret)
+          echo "=== 2. /api/v1/status dengan token ==="
+          STATUS=$(curl -fsS -H "X-WaMC-Token: $TOKEN" http://127.0.0.1:8891/api/v1/status)
+          echo "$STATUS"
+          echo "$STATUS" | grep -q '"rate_limit"'
+          echo "$STATUS" | grep -q '"allow_query_token":false'
+
+          echo "=== 3. query token ditolak (default baru) ==="
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8891/api/v1/status?token=$TOKEN")
+          test "$CODE" = "401" || { echo "expected 401, got $CODE"; exit 1; }
+
+          echo "=== 4. Bearer token diterima ==="
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8891/api/v1/status)
+          test "$CODE" = "200" || { echo "expected 200, got $CODE"; exit 1; }
+
+          echo "=== 5. webhook tanpa token ditolak ==="
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
+            -d '{"message":"x"}' http://127.0.0.1:8891/webhook)
+          test "$CODE" = "401" || { echo "expected 401, got $CODE"; exit 1; }
+
+          echo "=== 6. halaman dokumentasi ==="
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' -H 'Accept: text/html' http://127.0.0.1:8891/)
+          test "$CODE" = "200" || { echo "expected 200, got $CODE"; exit 1; }
+
+          echo "=== 7. endpoint tidak dikenal ==="
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8891/tidak-ada)
+          test "$CODE" = "404" || { echo "expected 404, got $CODE"; exit 1; }
+
+          echo "SEMUA PEMERIKSAAN PAPER ${{ matrix.paper }} LULUS ✓"
+          pkill -f "paper.jar" || true
+
+      - name: Tampilkan log server bila gagal
+        if: failure()
+        run: tail -150 server/server.log || true
+
+  # ---------------------------------------------------------------- codeql
+  codeql:
+    name: CodeQL (Java)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: java
+      - name: Build untuk CodeQL
+        run: mvn -B -ntp -DskipTests compile
+      - uses: github/codeql-action/analyze@v3
+
+  # ---------------------------------------------------------------- release
+  release:
+    name: Release (tag v*)
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    needs: [test, bot, paper-compat]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: WaMC-jar
+          path: dist
+
+      - name: Buat GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          VER="${TAG#v}"
+          SHA=$(sha256sum dist/WaMC-*.jar | cut -d' ' -f1)
+          NOTES="Build otomatis dari tag \`${TAG}\`.
+
+          **sha256:** \`${SHA}\`
+
+          Instalasi: letakkan jar di \`plugins/\`, restart server, lalu ambil token dengan \`/wamc token\`.
+          Lihat README untuk dokumentasi lengkap (endpoint, auth, konfigurasi, bot Baileys)."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/WaMC-*.jar --clobber
+          else
+            gh release create "$TAG" dist/WaMC-*.jar --title "WaMC ${VER}" --notes "$NOTES"
+          fi
+          echo "release ${TAG} siap"
