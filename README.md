@@ -1,8 +1,14 @@
-# WaMC 1.1.0
+<p align="center">
+  <img src="docs/logo.svg" alt="WaMC logo" width="160">
+</p>
 
-[![CI](https://github.com/yuhatine/WaMC/actions/workflows/ci.yml/badge.svg)](https://github.com/yuhatine/WaMC/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/yuhatine/WaMC)](https://github.com/yuhatine/WaMC/releases)
-[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+<h1 align="center">WaMC 1.1.0</h1>
+
+<p align="center">
+  <a href="https://github.com/yuhatine/WaMC/actions/workflows/ci.yml"><img src="https://github.com/yuhatine/WaMC/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/yuhatine/WaMC/releases"><img src="https://img.shields.io/github/v/release/yuhatine/WaMC" alt="Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue.svg" alt="License"></a>
+</p>
 
 **Webhook / REST / WebSocket server** untuk bridge **WhatsApp ⇄ Minecraft**.
 
