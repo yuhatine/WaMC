@@ -23,16 +23,16 @@ jobs:
     name: Build & test (JDK 25 + Node 22)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'
           cache: maven
 
       # Node 22+ karena NodeInteropTest memakai WebSocket global + fetch
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
 
@@ -40,7 +40,7 @@ jobs:
         run: mvn -B -ntp clean verify
 
       - name: Upload jar
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: WaMC-jar
           path: target/WaMC-*.jar
@@ -55,9 +55,9 @@ jobs:
       run:
         working-directory: bot
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '20'
           cache: npm
@@ -91,9 +91,9 @@ jobs:
           - paper: '26.4'
             java: '25'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '${{ matrix.java }}'
@@ -171,13 +171,13 @@ jobs:
     name: CodeQL (Java)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: github/codeql-action/init@v3
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
         with:
           languages: java
       - name: Build untuk CodeQL
         run: mvn -B -ntp -DskipTests compile
-      - uses: github/codeql-action/analyze@v3
+      - uses: github/codeql-action/analyze@v4
 
   # ---------------------------------------------------------------- release
   release:
@@ -186,9 +186,9 @@ jobs:
     runs-on: ubuntu-latest
     needs: [test, bot, paper-compat]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: WaMC-jar
           path: dist
