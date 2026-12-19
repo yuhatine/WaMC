@@ -168,7 +168,8 @@ class WebSocketTest {
         TestServer s = new TestServer();
         try (RawWsClient ws = RawWsClient.connect(s.port, "/ws", tokenHeader(s), 5000)) {
             assertTrue(ws.isUpgraded());
-            assertEquals(1, s.hub.size());
+            // 101 ditulis sebelum hub.add(); tunggu registrasi dulu supaya tidak race.
+            assertTrue(await(3000, () -> s.hub.size() == 1) > 0, "client harus terdaftar di hub");
         } // socket closed without a close frame
         assertTrue(await(4000, () -> s.hub.size() == 0) > 0, "hub harus dibersihkan setelah disconnect");
         s.close();
@@ -181,6 +182,8 @@ class WebSocketTest {
             for (int i = 0; i < 8; i++) {
                 RawWsClient client = RawWsClient.connect(s.port, "/ws", tokenHeader(s), 5000);
                 assertTrue(client.isUpgraded(), "client ke-" + i);
+                assertTrue(await(3000, () -> s.hub.size() == i + 1) > 0,
+                        "client ke-" + i + " harus terdaftar di hub");
                 clients.add(client);
             }
             RawWsClient extra = RawWsClient.connect(s.port, "/ws", tokenHeader(s), 5000);
