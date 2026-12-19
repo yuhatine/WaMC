@@ -304,6 +304,12 @@ npm test                              # tes koneksi ke WaMC
 npm start
 ```
 
+**Multi-connections:** isi `wamc.connections` (array) untuk menghubungkan bot ke **lebih
+dari satu** server WaMC, dan atur prefix penanda server dengan `wamc.labelFormat`
+(default `[{}] `, placeholder `{name}` `{host}` `{port}`). Pesan yang masuk ke WhatsApp
+lalu terlihat seperti `[Survival] *Steve*: halo`. Contoh lengkap di
+`bot/config.multi.example.json`.
+
 Isi penting di `config.json`: `wamc.host/port/secure/token`, `whatsapp.pairing.phone`,
 dan `relay.mcToWa.target` (JID grup). Lihat `bot/README.md` untuk lengkapnya —
 termasuk konfigurasi nginx untuk WebSocket.
