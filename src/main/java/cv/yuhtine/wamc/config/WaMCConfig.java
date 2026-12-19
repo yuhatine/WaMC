@@ -13,7 +13,14 @@ public final class WaMCConfig {
     public final int maxConnections;
     public final int maxWsClients;
     public final String publicHost;
+    /**
+     * Allow {@code ?token=} in the URL. Off by default: URLs leak secrets through logs,
+     * history and referrers, so header auth ({@code Authorization}/{@code X-WaMC-Token})
+     * is preferred.
+     */
     public final boolean allowQueryToken;
+    public final int rateLimitRequests;
+    public final long rateLimitWindowMs;
     /** Serve the HTML documentation page at "/" and "/docs". */
     public final boolean docsEnabled;
 
@@ -60,7 +67,9 @@ public final class WaMCConfig {
         maxConnections = clamp(cfg.getInt("server.max-connections", 256), 8, 4096);
         maxWsClients = clamp(cfg.getInt("server.max-ws-clients", 64), 1, 512);
         publicHost = str("server.public-host", "").trim();
-        allowQueryToken = cfg.getBoolean("auth.allow-query-token", true);
+        allowQueryToken = cfg.getBoolean("auth.allow-query-token", false);
+        rateLimitRequests = clamp(cfg.getInt("server.rate-limit.requests", 240), 1, 100_000);
+        rateLimitWindowMs = Math.max(1000L, cfg.getLong("server.rate-limit.window-seconds", 10L) * 1000L);
         docsEnabled = cfg.getBoolean("docs.enabled", true);
 
         mcToWaEnabled = cfg.getBoolean("mc-to-wa.enabled", true);

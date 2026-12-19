@@ -1,4 +1,4 @@
-# WaMC 1.0.6
+# WaMC 1.1.0
 
 **Webhook / REST / WebSocket server** untuk bridge **WhatsApp ⇄ Minecraft**.
 
@@ -69,6 +69,19 @@ Token di-generate otomatis ke `auth.secret` saat pertama start. Ubah dengan:
 - `/wamc token regenerate`.
 
 Perbandingan token **constant-time**, jadi tidak bisa ditebak lewat timing.
+
+> **Sejak 1.1.0: `auth.allow-query-token` default `false`.** Token lewat URL
+> (`?token=...`) bisa bocor lewat *browser history*, log nginx/proxy, dan header
+> `Referer`, jadi kini ditolak kecuali kamu menyalakannya sendiri. Aktifkan hanya bila
+> klienmu tidak bisa mengirim header (mis. WebSocket dari browser):
+>
+> ```yaml
+> auth:
+>   allow-query-token: true
+> ```
+>
+> Node.js (`ws`/`WebSocket`), Python, dan curl bisa langsung pakai header — bot di
+> `bot/` sudah memakai `X-WaMC-Token`, jadi tidak perlu diubah.
 
 ---
 
@@ -265,7 +278,7 @@ Semua key ada di `config.yml` lengkap dengan komentar. Ringkasan:
 
 | Bagian | Key penting |
 | --- | --- |
-| `server` | `bind`, `port`, `max-connections`, `max-ws-clients`, `public-host` |
+| `server` | `bind`, `port`, `max-connections`, `max-ws-clients`, `public-host`, `rate-limit.requests`, `rate-limit.window-seconds` |
 | `docs` | `enabled` (halaman dokumentasi HTML di `/` dan `/docs`) |
 | `auth` | `allow-query-token` |
 | `mc-to-wa` | `enabled`, `webhook-url`, `chat`, `join`, `first-join`, `advancement`, `death`, `server-start`, `server-stop` |
@@ -398,39 +411,89 @@ Status live tampil di panel dokumentasi (`/`) dan di `GET /api/v1/status`.
 
 ---
 
-## 10. Perubahan di 1.0.6
+## 10. Changelog
 
-- **Halaman dokumentasi responsif** — nyaman di HP, tablet, dan desktop: tipografi
-  fluida (`clamp()`), tabel berubah jadi kartu vertikal di layar ≤780px (bisa digeser
-  horizontal di layar sedang), grid & tombol menyesuaikan lebar.
-- **`docs.enabled: false`** — matikan halaman HTML dari config: `/` kembali mengembalikan
-  JSON index dan `/docs` membalas 404. `/health`, `/pack.zip`, REST, dan WebSocket
-  tetap jalan.
+### 1.1.0 (2026-12-19)
 
-## 10.1 Perubahan di 1.0.2 (UI Minecraft: font Minecraft, panel,
-  tombol) + endpoint `/docs` dan `/logo.png`, berisi referensi endpoint, event, dan
-  contoh implementasi klien (Baileys, Web, cURL, Python).
-- **PlaceholderAPI** didukung di `wa-to-mc` — diperluas per pemain, tanpa dependency
-  (refleksi), bisa dimatikan lewat `wa-to-mc.placeholderapi`.
-- **`mc-to-wa` dan `wa-to-mc` bisa di-toggle lewat config + `/wamc reload`**, tanpa
-  restart. Nonaktif = event tidak diproduksi dan endpoint terkait ikut mati.
+- **Auth**: `auth.allow-query-token` kini **default `false`** — token tidak lagi bocor
+  lewat URL, history, log, atau `Referer`. Aktifkan manual bila perlu (mis. WS browser).
+- **HTTP**: validasi request line/versi/target/query/header name, limit ukuran
+  (414/431/413), endpoint baca hanya `GET`/`HEAD` (405 + `Allow`), bad request dijawab
+  status yang benar alih-alih koneksi dibuang diam-diam.
+- **WebSocket (RFC 6455)**: `Sec-WebSocket-Version` 13 (426), `Sec-WebSocket-Key`
+  16 byte (400), frame client wajib masked (1002), RSV/opcode valid (1002), control
+  frame `FIN` ≤125 byte (1002), UTF-8 ketat (1007), ukuran ≤1 MB (1009), ping server
+  30s dengan timeout 90s (1001), close handshake di-echo.
+- **Rate limiter**: entri per-IP kini ber-TTL (di-purge tiap window) sehingga peta
+  tidak akan tumbuh tanpa batas.
+- **Test suite**: 59 test (unit + integrasi HTTP/WS + interop Node.js).
+- **Kompatibilitas**: compile target `paper-api 1.20.3`; teruji di Paper 1.20.4, 1.21.4
+  dan 26.4 (lihat §11).
+- Dokumentasi disinkronkan dengan implementasi (endpoint, parameter, respons, config).
 
-## 10.1 Perubahan di 1.0.1
-- **Auth**: token auto-generate di `auth.secret`, bisa diubah manual atau via
-  `/wamc token regenerate`. Dipakai untuk Webhook, REST, dan WS.
-- Bridge event: **chat pemain**, **join (pertama & kesekian)**, **advancement**,
-  **kematian lengkap dengan penyebab**, **server start / stop**.
-- Format `wa-to-mc` mendukung **MiniMessage, legacy, hex tradisional (`&#RRGGBB`,
-  `&x&R&R&G&G&B&B`), dan `<#RRGGBB>`**.
-- Prefix `&7[logo&7]` **mutlak**; logo PNG ditampilkan lewat resource pack bitmap glyph
-  (fallback teks bila pack tidak dimuat).
-- **WaMC → Discord dihapus** (tidak ada lagi integrasi Discord di plugin ini).
-- Library WhatsApp di dalam plugin (jaWa) **dibuang** — proses WhatsApp dipindah ke
-  Baileys.
+### 1.0.6
+
+- Halaman dokumentasi responsif (HP/tablet/desktop): tipografi fluida, tabel jadi kartu
+  di layar sempit, grid & tombol menyesuaikan.
+- `docs.enabled: false` untuk mematikan halaman HTML (JSON index tetap tersedia).
+
+### 1.0.5
+
+- `mc-to-wa.respect-chat-plugins` (pola DiscordSRV): event chat tetap di-relay walau
+  dibatalkan plugin lain (GriefPrevention anti-spam).
+- `server_start`/`server_stop` kini membawa field `formatted` (config
+  `mc-to-wa.server-start`/`server-stop` aktif).
+- Versi pada frame handshake `hello` benar (bukan hardcode).
+
+### 1.0.2
+
+- Halaman dokumentasi bergaya Minecraft di `/`.
+- PlaceholderAPI untuk `wa-to-mc` (ekspansi per pemain, tanpa dependency).
+- `mc-to-wa` / `wa-to-mc` bisa di-toggle lewat config + `/wamc reload`.
+
+### 1.0.1
+
+- Plugin menjadi server Webhook / REST / WS di port 8891.
+- Auth token auto-generate di `auth.secret`.
+- Event bridge: chat, join, advancement, kematian (dengan penyebab), server start/stop.
+- Format `wa-to-mc`: MiniMessage, legacy, hex tradisional (`&#RRGGBB`, `&x&…`), `<#RRGGBB>`.
+- Prefix `&7[logo&7]` mutlak; logo PNG ditampilkan lewat resource pack bitmap glyph.
+- **WaMC → Discord dihapus**; library WhatsApp (jaWa) dibuang — protokol WhatsApp di
+  sisi Baileys.
 
 ---
 
-## 11. Lisensi
+## 11. Kompatibilitas & pengujian
+
+### Kompatibilitas
+
+| | |
+|---|---|
+| Compile target | `paper-api:1.20.3-R0.1-SNAPSHOT` (API Paper terendah yang tersedia) |
+| Java | 21+ |
+| Teruji di server | Paper **1.20.4** build 499 (JDK 21) · Paper **1.21.4** build 232 (JDK 21) · Paper **26.4** build 71 (JDK 25) |
+| Fork lain | Purpur, Pufferfish, Leaf, dll. — API plugin Paper kompatibel ke atas |
+
+Catatan: Paper tidak menerbitkan build server `1.20.3` (dari 1.20.2 langsung 1.20.4),
+tetapi karena plugin ini hanya memakai API yang **ada di 1.20.3**, ia aman dijalankan di
+1.20.3+ dan di versi lebih baru (termasuk 26.x).
+
+### Test suite (`mvn test`)
+
+59 test otomatis, tidak butuh server Minecraft:
+
+| Kelas | Isi |
+|---|---|
+| `HttpApiTest` (16) | routing, auth (Bearer / `X-WaMC-Token` / query), alias field, form-urlencoded, chunked, `Expect: 100-continue`, keep-alive, 400/405/413/414/426/429/505/431, toggle dokumentasi, rate limit |
+| `WebSocketTest` (15) | handshake + hello, auth, versi 426, ping/pong, echo, broadcast, frame tanpa mask → 1002, UTF-8 invalid → 1007, close handshake, disconnect kasar, max client, kebocoran slot koneksi |
+| `NodeInteropTest` (1) | klien Node.js nyata → WS + REST (otomatis dilewati bila `node` tidak ada) |
+| `RateLimiterTest` (5) | window, TTL, purge, key terpisah |
+| `AuthTest` (5) | generate/load/regenerate, verifikasi, `Bearer` |
+| `WaMCConfigTest` (4) | default aman, override YAML, URL resource pack |
+| `McFormatTest` (7) | legacy/hex/x-form, escaping (anti inject), format keluar WhatsApp |
+| `TextTest` (6) | sanitize, split, placeholder, error, query |
+
+## 12. Lisensi
 
 **GPL-3.0** (lihat [`LICENSE`](LICENSE)) — mengikuti lisensi versi sebelumnya. Karena
 jaWa sudah tidak lagi dibundle, plugin ini praktis **tanpa dependency runtime**. Versi

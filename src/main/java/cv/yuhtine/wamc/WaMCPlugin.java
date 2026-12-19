@@ -37,7 +37,7 @@ import java.util.Map;
  */
 public final class WaMCPlugin extends JavaPlugin implements Router.Api {
 
-    private static final String API_VERSION = "1.0.6";
+    private static final String API_VERSION = "1.1.0";
 
     private volatile WaMCConfig config;
     private Auth auth;
@@ -74,6 +74,7 @@ public final class WaMCPlugin extends JavaPlugin implements Router.Api {
         hub = new WsHub(http, config.maxWsClients);
         router = new Router(auth, http, hub, this, getLogger(), config.bind);
         router.setAllowQueryToken(config.allowQueryToken);
+        router.setRateLimit(config.rateLimitRequests, config.rateLimitWindowMs);
 
         logoTracker = new LogoTracker(this);
         chat = new ChatRenderer(this, logoTracker);
@@ -146,6 +147,7 @@ public final class WaMCPlugin extends JavaPlugin implements Router.Api {
         auth.load();
         outbound.configure(webhookUrl(config), auth.token());
         router.setAllowQueryToken(config.allowQueryToken);
+        router.setRateLimit(config.rateLimitRequests, config.rateLimitWindowMs);
         buildLogoPack();
 
         if (oldPort != config.port || !oldBind.equals(config.bind)) {
@@ -390,6 +392,8 @@ public final class WaMCPlugin extends JavaPlugin implements Router.Api {
         root.addProperty("placeholderapi", cv.yuhtine.wamc.bridge.PapiHook.available());
         root.addProperty("respect_chat_plugins", cfg.respectChatPlugins);
         root.addProperty("docs_enabled", cfg.docsEnabled);
+        root.addProperty("allow_query_token", cfg.allowQueryToken);
+        root.addProperty("rate_limit", cfg.rateLimitRequests + "/" + cfg.rateLimitWindowMs + "ms");
 
         JsonObject formats = new JsonObject();
         formats.addProperty("chat", cfg.chatFormat);

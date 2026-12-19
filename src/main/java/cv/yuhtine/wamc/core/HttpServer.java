@@ -30,6 +30,7 @@ public final class HttpServer {
     private final int maxConnections;
 
     private volatile boolean running;
+    private volatile int localPort;
     private ServerSocket serverSocket;
     private Thread acceptor;
     private final AtomicInteger connections = new AtomicInteger();
@@ -48,6 +49,7 @@ public final class HttpServer {
         socket.setReuseAddress(true);
         String bind = bindAddress == null || bindAddress.isBlank() ? "0.0.0.0" : bindAddress;
         socket.bind(new InetSocketAddress(bind, port), 128);
+        localPort = socket.getLocalPort();
         serverSocket = socket;
         running = true;
         acceptor = Thread.ofPlatform().name("WaMC-Acceptor").daemon(true).start(this::acceptLoop);
@@ -80,7 +82,15 @@ public final class HttpServer {
             OutputStream out = socket.getOutputStream();
 
             for (int request = 0; request < 200 && running; request++) {
-                HttpCall call = HttpCall.read(socket, in, out);
+                HttpCall call;
+                try {
+                    call = HttpCall.read(socket, in, out);
+                } catch (HttpCall.HttpErrorException protocolError) {
+                    // Bad request / oversized body / unsupported version: answer properly
+                    // and close, rather than dropping the connection silently.
+                    HttpCall.writeError(out, protocolError.status, protocolError.getMessage());
+                    return;
+                }
                 if (call == null) return;
                 boolean keepAlive = handler.handle(call);
                 if (call.upgraded()) {
@@ -122,8 +132,14 @@ public final class HttpServer {
         return running;
     }
 
+    /** Requested port (may be 0 for an ephemeral bind). */
     public int port() {
         return port;
+    }
+
+    /** Actual bound port — useful when the server was started on port 0. */
+    public int localPort() {
+        return localPort;
     }
 
     public int connections() {

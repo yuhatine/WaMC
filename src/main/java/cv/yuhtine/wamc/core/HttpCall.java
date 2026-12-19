@@ -12,11 +12,15 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Map;
 
-/** A parsed HTTP request plus response helpers (HTTP/1.1, keep-alive, chunked bodies). */
+/** A parsed HTTP/1.1 request plus response helpers. Input is validated defensively. */
 public final class HttpCall {
 
     private static final int MAX_HEADER_BYTES = 16 * 1024;
+    private static final int MAX_HEADER_COUNT = 100;
     private static final int MAX_BODY_BYTES = 1024 * 1024;
+    private static final int MAX_TARGET_LENGTH = 2048;
+    private static final int MAX_QUERY_LENGTH = 4096;
+    private static final int MAX_LINE_LENGTH = 8192;
 
     public final String method;
     public final String path;
@@ -48,36 +52,60 @@ public final class HttpCall {
         this.keepAlive = keepAlive;
     }
 
+    /** Protocol-level error that should be answered with a plain HTTP status. */
+    public static final class HttpErrorException extends IOException {
+        public final int status;
+
+        public HttpErrorException(int status, String message) {
+            super(message);
+            this.status = status;
+        }
+    }
+
     // ------------------------------------------------------------------ parsing
 
     public static HttpCall read(Socket socket, InputStream rawIn, OutputStream out) throws IOException {
         BufferedInputStream in = rawIn instanceof BufferedInputStream buffered
                 ? buffered : new BufferedInputStream(rawIn, 8192);
 
-        ByteArrayOutputStream head = new ByteArrayOutputStream(512);
-        int state = 0;
-        while (state < 4) {
-            int b = in.read();
-            if (b < 0) return null;
-            head.write(b);
-            if (head.size() > MAX_HEADER_BYTES) throw new IOException("header too large");
-            state = switch (state) {
-                case 0 -> b == '\r' ? 1 : 0;
-                case 1 -> b == '\n' ? 2 : 0;
-                case 2 -> b == '\r' ? 3 : 0;
-                default -> b == '\n' ? 4 : 0;
-            };
+        byte[] headerBytes = readHead(in);
+        if (headerBytes == null) return null;
+
+        String headText = new String(headerBytes, StandardCharsets.ISO_8859_1);
+        String[] lines = headText.split("\r\n");
+        if (lines.length == 0 || lines[0].isEmpty()) {
+            throw new HttpErrorException(400, "empty request line");
         }
 
-        String headText = head.toString(StandardCharsets.ISO_8859_1);
-        String[] lines = headText.split("\r\n");
-        if (lines.length == 0) return null;
         String[] requestLine = lines[0].split(" ");
-        if (requestLine.length < 2) return null;
-
-        String method = requestLine[0].toUpperCase(Locale.ROOT);
-        String target = requestLine[1];
+        if (requestLine.length < 2 || requestLine.length > 3) {
+            throw new HttpErrorException(400, "malformed request line");
+        }
+        String method = requestLine[0];
+        if (!method.matches("[A-Z]{1,10}")) {
+            throw new HttpErrorException(400, "invalid method");
+        }
         String version = requestLine.length > 2 ? requestLine[2] : "HTTP/1.1";
+        if (!version.equals("HTTP/1.1") && !version.equals("HTTP/1.0")) {
+            throw new HttpErrorException(505, "HTTP version not supported");
+        }
+
+        String target = requestLine[1];
+        if (target.length() > MAX_TARGET_LENGTH) {
+            throw new HttpErrorException(414, "request target too long");
+        }
+        // Absolute-form (proxy style): strip scheme and authority.
+        if (target.startsWith("http://") || target.startsWith("https://")) {
+            int slash = target.indexOf('/', target.indexOf("://") + 3);
+            target = slash < 0 ? "/" : target.substring(slash);
+        }
+        if (!target.startsWith("/") && !target.equals("*")) {
+            throw new HttpErrorException(400, "invalid request target");
+        }
+        for (int i = 0; i < target.length(); i++) {
+            char c = target.charAt(i);
+            if (c <= 0x20 || c == 0x7f) throw new HttpErrorException(400, "control character in target");
+        }
 
         String path = target;
         String queryString = "";
@@ -86,6 +114,9 @@ public final class HttpCall {
             path = target.substring(0, q);
             queryString = target.substring(q + 1);
         }
+        if (queryString.length() > MAX_QUERY_LENGTH) {
+            throw new HttpErrorException(414, "query string too long");
+        }
         path = Text.urlDecode(path);
 
         java.util.LinkedHashMap<String, String> headers = new java.util.LinkedHashMap<>();
@@ -93,9 +124,15 @@ public final class HttpCall {
             String line = lines[i];
             if (line.isEmpty()) continue;
             int colon = line.indexOf(':');
-            if (colon <= 0) continue;
-            headers.put(line.substring(0, colon).trim().toLowerCase(Locale.ROOT),
-                    line.substring(colon + 1).trim());
+            if (colon <= 0) throw new HttpErrorException(400, "malformed header");
+            String name = line.substring(0, colon).trim().toLowerCase(Locale.ROOT);
+            if (!name.matches("[a-z0-9!#$%&'*+.^_`|~-]+")) {
+                throw new HttpErrorException(400, "invalid header name");
+            }
+            String value = line.substring(colon + 1).trim();
+            if (value.length() > MAX_LINE_LENGTH) throw new HttpErrorException(431, "header value too long");
+            if (headers.size() >= MAX_HEADER_COUNT) throw new HttpErrorException(431, "too many headers");
+            headers.put(name, value);
         }
 
         String connection = headers.getOrDefault("connection", "");
@@ -119,27 +156,50 @@ public final class HttpCall {
                 body, socket, in, out, keepAlive);
     }
 
+    /** Reads up to the CRLFCRLF terminator. Returns {@code null} on a clean EOF. */
+    private static byte[] readHead(InputStream in) throws IOException {
+        ByteArrayOutputStream head = new ByteArrayOutputStream(512);
+        int state = 0;
+        while (state < 4) {
+            int b = in.read();
+            if (b < 0) {
+                if (head.size() == 0) return null;
+                throw new HttpErrorException(400, "unexpected end of headers");
+            }
+            head.write(b);
+            if (head.size() > MAX_HEADER_BYTES) throw new HttpErrorException(431, "headers too large");
+            state = switch (state) {
+                case 0 -> b == '\r' ? 1 : 0;
+                case 1 -> b == '\n' ? 2 : 0;
+                case 2 -> b == '\r' ? 3 : 0;
+                default -> b == '\n' ? 4 : 0;
+            };
+        }
+        return head.toByteArray();
+    }
+
     private static byte[] readBody(InputStream in, Map<String, String> headers) throws IOException {
         String transferEncoding = headers.getOrDefault("transfer-encoding", "").toLowerCase(Locale.ROOT);
         if (transferEncoding.contains("chunked")) {
             ByteArrayOutputStream buffer = new ByteArrayOutputStream(256);
             while (true) {
                 String sizeLine = readLine(in);
-                if (sizeLine == null) break;
+                if (sizeLine == null) throw new HttpErrorException(400, "truncated chunked body");
                 int semicolon = sizeLine.indexOf(';');
                 String hex = (semicolon >= 0 ? sizeLine.substring(0, semicolon) : sizeLine).trim();
-                if (hex.isEmpty()) break;
+                if (hex.isEmpty()) throw new HttpErrorException(400, "invalid chunk size");
                 int size;
                 try {
                     size = Integer.parseInt(hex, 16);
                 } catch (NumberFormatException e) {
-                    throw new IOException("invalid chunk size: " + hex);
+                    throw new HttpErrorException(400, "invalid chunk size");
                 }
+                if (size < 0) throw new HttpErrorException(400, "invalid chunk size");
                 if (size == 0) {
                     readLine(in); // trailing CRLF
                     break;
                 }
-                if (buffer.size() + size > MAX_BODY_BYTES) throw new IOException("body too large");
+                if (buffer.size() + size > MAX_BODY_BYTES) throw new HttpErrorException(413, "body too large");
                 buffer.write(readExactly(in, size));
                 readLine(in); // CRLF after chunk
             }
@@ -152,10 +212,11 @@ public final class HttpCall {
         try {
             length = Integer.parseInt(contentLength.trim());
         } catch (NumberFormatException e) {
-            return new byte[0];
+            throw new HttpErrorException(400, "invalid Content-Length");
         }
-        if (length <= 0) return new byte[0];
-        if (length > MAX_BODY_BYTES) throw new IOException("body too large");
+        if (length < 0) throw new HttpErrorException(400, "invalid Content-Length");
+        if (length == 0) return new byte[0];
+        if (length > MAX_BODY_BYTES) throw new HttpErrorException(413, "body too large");
         return readExactly(in, length);
     }
 
@@ -171,7 +232,7 @@ public final class HttpCall {
             }
             buffer.write(b);
             previous = b;
-            if (buffer.size() > 8192) throw new IOException("line too long");
+            if (buffer.size() > MAX_LINE_LENGTH) throw new HttpErrorException(400, "line too long");
         }
     }
 
@@ -180,7 +241,7 @@ public final class HttpCall {
         int offset = 0;
         while (offset < length) {
             int read = in.read(data, offset, length - offset);
-            if (read < 0) throw new IOException("unexpected end of stream");
+            if (read < 0) throw new HttpErrorException(400, "unexpected end of stream");
             offset += read;
         }
         return data;
@@ -255,9 +316,14 @@ public final class HttpCall {
     }
 
     public void respond(int status, String contentType, byte[] payload) throws IOException {
+        respond(status, contentType, payload, Map.of());
+    }
+
+    public void respond(int status, String contentType, byte[] payload, Map<String, String> extraHeaders)
+            throws IOException {
         if (upgraded) return;
         byte[] data = payload == null ? new byte[0] : payload;
-        StringBuilder sb = new StringBuilder(192);
+        StringBuilder sb = new StringBuilder(256);
         sb.append("HTTP/1.1 ").append(status).append(' ').append(reason(status)).append("\r\n");
         sb.append("Content-Type: ").append(contentType).append("\r\n");
         sb.append("Content-Length: ").append(data.length).append("\r\n");
@@ -265,12 +331,34 @@ public final class HttpCall {
         sb.append("Access-Control-Allow-Headers: Authorization, X-WaMC-Token, Content-Type\r\n");
         sb.append("Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n");
         sb.append("Cache-Control: no-store\r\n");
+        for (Map.Entry<String, String> header : extraHeaders.entrySet()) {
+            sb.append(header.getKey()).append(": ").append(header.getValue()).append("\r\n");
+        }
         sb.append("Connection: ").append(keepAlive ? "keep-alive" : "close").append("\r\n\r\n");
         out.write(sb.toString().getBytes(StandardCharsets.ISO_8859_1));
         if (!"HEAD".equals(method) && data.length > 0) {
             out.write(data);
         }
         out.flush();
+    }
+
+    /** Writes a minimal error response on a raw stream (used before a call could be parsed). */
+    static void writeError(OutputStream out, int status, String message) {
+        try {
+            String json = "{\"ok\":false,\"error\":\"" + message.replace("\"", "'") + "\"}";
+            byte[] data = json.getBytes(StandardCharsets.UTF_8);
+            String head = "HTTP/1.1 " + status + " " + reason(status) + "\r\n"
+                    + "Content-Type: application/json; charset=utf-8\r\n"
+                    + "Content-Length: " + data.length + "\r\n"
+                    + "Access-Control-Allow-Origin: *\r\n"
+                    + "Cache-Control: no-store\r\n"
+                    + "Connection: close\r\n\r\n";
+            out.write(head.getBytes(StandardCharsets.ISO_8859_1));
+            out.write(data);
+            out.flush();
+        } catch (IOException ignored) {
+            // peer already gone
+        }
     }
 
     private static String reason(int status) {
@@ -285,9 +373,13 @@ public final class HttpCall {
             case 404 -> "Not Found";
             case 405 -> "Method Not Allowed";
             case 413 -> "Payload Too Large";
+            case 414 -> "URI Too Long";
+            case 426 -> "Upgrade Required";
             case 429 -> "Too Many Requests";
+            case 431 -> "Request Header Fields Too Large";
             case 500 -> "Internal Server Error";
             case 503 -> "Service Unavailable";
+            case 505 -> "HTTP Version Not Supported";
             default -> "Status";
         };
     }

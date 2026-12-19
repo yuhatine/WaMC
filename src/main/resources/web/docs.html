@@ -244,10 +244,12 @@
 <tr><th>Cara</th><th>Contoh</th></tr>
 <tr><td data-label="Cara">Header (disarankan)</td><td data-label="Contoh"><code>Authorization: Bearer &lt;token&gt;</code></td></tr>
 <tr><td data-label="Cara">Header alternatif</td><td data-label="Contoh"><code>X-WaMC-Token: &lt;token&gt;</code></td></tr>
-<tr><td data-label="Cara">Query (jika diizinkan config)</td><td data-label="Contoh"><code>?token=&lt;token&gt;</code></td></tr>
+<tr><td data-label="Cara">Query (nonaktif secara default)</td><td data-label="Contoh"><code>?token=&lt;token&gt;</code> — aktifkan dulu dengan <code>auth.allow-query-token: true</code></td></tr>
   </table>
   </div>
     <p class="muted">Token dibuat otomatis di <code>auth.secret</code> saat start pertama. Ubah dengan <code>/wamc token regenerate</code>.</p>
+    <p class="muted">⚠ <b>1.1.0:</b> token lewat <code>?token=</code> <b>nonaktif secara default</b> karena bocor lewat
+    history browser, log proxy, dan <code>Referer</code>. Pakai header kecuali klienmu tidak bisa mengirim header.</p>
   </div>
 
   <!-- ============ webhook ============ -->
@@ -348,6 +350,7 @@ async function toMinecraft(msg) {
     <div class="tabpane" id="tab-browser">
       <pre><button class="btn copy" onclick="copyPre(this)">copy</button>&lt;script&gt;
 const token = localStorage.getItem('wamc-token');
+// Butuh auth.allow-query-token: true (browser tidak bisa mengirim header)
 const ws = new WebSocket(`ws://%HOST%:%PORT%/ws?token=${token}`);
 
 ws.onmessage = (e) => {
@@ -439,6 +442,24 @@ mc-to-wa:
 wa-to-mc:
   enabled: true    # WhatsApp -> chat Minecraft (+ /api/v1/broadcast)</pre>
     <p class="muted">Status keduanya tampil di panel live di atas dan di <code>GET /api/v1/status</code>.</p>
+  </div>
+
+  <!-- ============ security & compatibility ============ -->
+  <div class="panel">
+    <h2>Keamanan &amp; kompatibilitas</h2>
+    <ul>
+      <li><b>Auth:</b> constant-time compare, query token nonaktif default, rate limit per IP
+        (default 240 request / 10 detik, entri expired otomatis dibersihkan).</li>
+      <li><b>HTTP:</b> validasi request line/versi/target/query/header; batas ukuran
+        (414/431/413); endpoint baca hanya <code>GET</code>/<code>HEAD</code> (405 + <code>Allow</code>).</li>
+      <li><b>WebSocket (RFC 6455):</b> versi 13 (426), key 16 byte (400), frame client wajib
+        masked (1002), RSV/opcode valid (1002), control frame FIN ≤125 byte (1002), UTF-8
+        ketat (1007), maksimum 1 MB (1009), ping server 30s + timeout 90s (1001),
+        close handshake di-echo.</li>
+      <li><b>Kompatibilitas:</b> compile target <code>paper-api 1.20.3</code>; teruji di
+        Paper 1.20.4 (build 499), 1.21.4 (build 232), dan 26.4 (build 71); Java 21+.</li>
+      <li><b>Test:</b> <code>mvn test</code> — 59 test unit/integrasi termasuk klien Node.js nyata.</li>
+    </ul>
   </div>
 
   <!-- ============ troubleshooting ============ -->

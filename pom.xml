@@ -6,7 +6,7 @@
 
   <groupId>cv.yuhtine</groupId>
   <artifactId>wamc</artifactId>
-  <version>1.0.6</version>
+  <version>1.1.0</version>
   <packaging>jar</packaging>
 
   <name>WaMC</name>
@@ -19,8 +19,15 @@
       1.20.3 servers (Java 21) through to modern Paper (Java 25/26).
     -->
     <maven.compiler.release>21</maven.compiler.release>
-    <paper.version>1.21.4-R0.1-SNAPSHOT</paper.version>
+    <!--
+      Compile against the OLDEST supported Paper API so the compiler itself rejects any
+      API that does not exist in the minimum supported version. Paper keeps plugin APIs
+      backward compatible, so anything compiling against 1.20.3 also runs on 1.20.3+ up
+      to 26.x. Verified on: Paper 1.20.4, 1.21.4 and 26.4 (see README "Compatibility").
+    -->
+    <paper.version>1.20.3-R0.1-SNAPSHOT</paper.version>
     <gson.version>2.11.0</gson.version>
+    <junit.version>5.10.2</junit.version>
   </properties>
 
   <repositories>
@@ -42,6 +49,14 @@
       <version>${paper.version}</version>
       <scope>provided</scope>
     </dependency>
+    <!-- Unit + integration tests (no server required for the core package). -->
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>${junit.version}</version>
+      <scope>test</scope>
+    </dependency>
+
     <!-- JSON parsing, already bundled by every Paper/Spigot server. -->
     <dependency>
       <groupId>com.google.code.gson</groupId>
@@ -72,6 +87,18 @@
     </resources>
 
     <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.2.5</version>
+        <configuration>
+          <!-- Node interop tests are skipped automatically when node is not installed. -->
+          <includes>
+            <include>**/*Test.java</include>
+          </includes>
+        </configuration>
+      </plugin>
+
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>

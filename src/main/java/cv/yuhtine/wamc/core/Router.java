@@ -8,7 +8,6 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 
 /** HTTP routing for the Webhook / REST endpoints and the WebSocket upgrade. */
@@ -45,8 +44,6 @@ public final class Router implements HttpServer.Handler {
         byte[] logoBytes();
     }
 
-    private static final int RATE_WINDOW_MS = 10_000;
-    private static final int RATE_MAX_REQUESTS = 240;
 
     private final Auth auth;
     private final HttpServer server;
@@ -54,10 +51,10 @@ public final class Router implements HttpServer.Handler {
     private final Api api;
     private final Logger logger;
     private final String bind;
-    private final Map<String, int[]> rateWindows = new ConcurrentHashMap<>();
+    private volatile RateLimiter rateLimiter = new RateLimiter(240, 10_000L);
 
     private volatile byte[] resourcePack = new byte[0];
-    private volatile boolean allowQueryToken = true;
+    private volatile boolean allowQueryToken = false;
 
     public Router(Auth auth, HttpServer server, WsHub hub, Api api, Logger logger, String bind) {
         this.auth = auth;
@@ -76,6 +73,16 @@ public final class Router implements HttpServer.Handler {
         this.allowQueryToken = allowed;
     }
 
+    /** Configure the per-IP rate limit (requests per window). */
+    public void setRateLimit(int maxRequests, long windowMs) {
+        this.rateLimiter = new RateLimiter(maxRequests, windowMs);
+    }
+
+    /** Visible for diagnostics / tests. */
+    public RateLimiter rateLimiter() {
+        return rateLimiter;
+    }
+
     @Override
     public boolean handle(HttpCall call) throws IOException {
         try {
@@ -92,12 +99,24 @@ public final class Router implements HttpServer.Handler {
             boolean get = "GET".equals(call.method) || "HEAD".equals(call.method);
 
             switch (call.path) {
-                case "/" -> serveDocs(call);
-                case "/docs", "/docs/" -> serveDocs(call);
-                case "/api", "/api/v1" -> call.json(200, api.indexJson());
-                case "/health" -> call.json(200, api.healthJson());
-                case "/pack.zip" -> call.respond(200, "application/zip", resourcePack);
-                case "/logo.png" -> call.respond(200, "image/png", api.logoBytes());
+                case "/" -> {
+                    if (requireRead(call)) serveDocs(call);
+                }
+                case "/docs", "/docs/" -> {
+                    if (requireRead(call)) serveDocs(call);
+                }
+                case "/api", "/api/v1" -> {
+                    if (requireRead(call)) call.json(200, api.indexJson());
+                }
+                case "/health" -> {
+                    if (requireRead(call)) call.json(200, api.healthJson());
+                }
+                case "/pack.zip" -> {
+                    if (requireRead(call)) call.respond(200, "application/zip", resourcePack);
+                }
+                case "/logo.png" -> {
+                    if (requireRead(call)) call.respond(200, "image/png", api.logoBytes());
+                }
                 case "/ws" -> {
                     handleWebSocket(call);
                     return false;
@@ -185,6 +204,15 @@ public final class Router implements HttpServer.Handler {
         return call.keepAlive();
     }
 
+    /** Read-only endpoints only accept GET/HEAD (and OPTIONS, handled earlier). */
+    private boolean requireRead(HttpCall call) throws IOException {
+        if ("GET".equals(call.method) || "HEAD".equals(call.method)) return true;
+        call.respond(405, "application/json; charset=utf-8",
+                error("method tidak didukung — gunakan GET").getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                Map.of("Allow", "GET, HEAD, OPTIONS"));
+        return false;
+    }
+
     /** Browser gets the HTML documentation page, API clients get the JSON index. */
     private void serveDocs(HttpCall call) throws IOException {
         boolean docs = api.docsEnabled();
@@ -233,6 +261,11 @@ public final class Router implements HttpServer.Handler {
         WsClient client;
         try {
             client = WsClient.upgrade(call, server::releaseConnection);
+        } catch (WsClient.WsHandshakeException e) {
+            logger.fine("Handshake WS ditolak dari " + call.remoteAddress() + ": " + e.getMessage());
+            call.respond(e.status, "application/json; charset=utf-8",
+                    error(e.getMessage()).getBytes(java.nio.charset.StandardCharsets.UTF_8), e.headers);
+            return;
         } catch (IOException e) {
             logger.warning("Handshake WS gagal dari " + call.remoteAddress() + ": " + e.getMessage());
             call.json(400, error("handshake gagal"));
@@ -265,19 +298,7 @@ public final class Router implements HttpServer.Handler {
         } catch (Exception ignored) {
             // keep "?"
         }
-        if (rateWindows.size() > 4096) rateWindows.clear();
-
-        long now = System.currentTimeMillis();
-        int windowId = (int) (now / RATE_WINDOW_MS);
-        int[] window = rateWindows.computeIfAbsent(ip, key -> new int[] { windowId, 0 });
-        synchronized (window) {
-            if (window[0] != windowId) {
-                window[0] = windowId;
-                window[1] = 0;
-            }
-            window[1]++;
-            return window[1] > RATE_MAX_REQUESTS;
-        }
+        return !rateLimiter.allow(ip);
     }
 
     /** Normalise the request into a flat field map (JSON body, form body or query). */

@@ -1,5 +1,5 @@
 # ==========================================================================
-#  WaMC 1.0.6 — server Webhook / REST / WebSocket untuk bridge
+#  WaMC 1.1.0 — server Webhook / REST / WebSocket untuk bridge
 #  WhatsApp <-> Minecraft.
 #
 #  Plugin ini TIDAK menyambung ke WhatsApp sendiri. Proses Baileys (Node.js)
@@ -30,6 +30,11 @@ server:
   max-connections: 256
   max-ws-clients: 64
 
+  # Rate limit HTTP per IP (fixed window, entri kedaluwarsa otomatis).
+  rate-limit:
+    requests: 240
+    window-seconds: 10
+
   # Host publik yang bisa diakses pemain (untuk resource pack logo).
   # Contoh: "play.contoh.com" atau "203.0.113.5" — tanpa http:// dan tanpa port.
   # Kosong = resource pack tidak dikirim, chat memakai fallback teks.
@@ -43,8 +48,12 @@ docs:
 auth:
   # Token dibuat otomatis di plugins/WaMC/auth.secret saat start pertama.
   # Boleh diubah manual (satu baris berisi token) atau via /wamc token regenerate.
-  # true = token juga diterima lewat ?token= (praktis untuk client WS di browser).
-  allow-query-token: true
+  # PASTIKAN memakai header: Authorization: Bearer <token> atau X-WaMC-Token: <token>.
+  # true = token juga diterima lewat ?token=.
+  #   ⚠ URL bocor lewat history browser, log proxy/NGINX, dan Referer header.
+  #     Aktifkan hanya bila client kamu (mis. WebSocket di browser) tidak bisa
+  #     mengirim header. Node.js / Python / curl bisa pakai header.
+  allow-query-token: false
 
 # --------------------------------------------------------------------------
 #  Minecraft -> WhatsApp
