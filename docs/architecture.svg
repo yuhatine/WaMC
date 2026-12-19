@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 580" width="980" height="580" role="img" aria-labelledby="wamc-title wamc-desc" font-family="-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <title id="wamc-title">Arsitektur WaMC</title>
+  <desc id="wamc-desc">WhatsApp terhubung ke Baileys (Node.js, bot/) lewat E2EE. Baileys memanggil server WaMC (Paper plugin, port 8891) lewat HTTP dan WebSocket dengan token. WaMC meneruskan event Minecraft (chat, join, advancement, death, start/stop) lewat /ws dan mengirim pesan WhatsApp ke chat in-game lewat POST /webhook.</desc>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M1 1L9 5L1 9" fill="none" stroke="#475569" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M1 1L9 5L1 9" fill="none" stroke="#10b981" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect width="980" height="580" fill="#ffffff"/>
+
+  <!-- Header -->
+  <text x="24" y="30" font-size="15" font-weight="700" fill="#0f172a">Arsitektur WaMC</text>
+  <text x="24" y="48" font-size="12" fill="#64748b">Webhook · REST · WebSocket bridge — satu port :8891</text>
+
+  <!-- WhatsApp -->
+  <rect x="24" y="150" width="140" height="72" rx="12" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+  <text x="94" y="180" text-anchor="middle" font-size="15" font-weight="600" fill="#065f46">WhatsApp</text>
+  <text x="94" y="200" text-anchor="middle" font-size="12" fill="#047857">HP / nomor bot</text>
+
+  <!-- Arrow WhatsApp <-> Baileys -->
+  <line x1="164" y1="186" x2="206" y2="186" stroke="#10b981" stroke-width="1.8" marker-end="url(#arr-green)"/>
+  <text x="186" y="176" text-anchor="middle" font-size="10" fill="#047857">E2EE</text>
+
+  <!-- Baileys -->
+  <rect x="214" y="138" width="176" height="96" rx="12" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+  <text x="302" y="168" text-anchor="middle" font-size="15" font-weight="600" fill="#065f46">Baileys 7.2.3</text>
+  <text x="302" y="188" text-anchor="middle" font-size="12" fill="#047857">Node.js (ESM)</text>
+  <text x="302" y="208" text-anchor="middle" font-size="11" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#047857">bot/</text>
+
+  <!-- Arrow Baileys -> WaMC -->
+  <line x1="390" y1="186" x2="432" y2="186" stroke="#475569" stroke-width="1.8" marker-end="url(#arr)"/>
+  <text x="411" y="176" text-anchor="middle" font-size="10" fill="#64748b">HTTP</text>
+  <text x="411" y="202" text-anchor="middle" font-size="10" fill="#64748b">/ WS</text>
+
+  <!-- WaMC container -->
+  <rect x="440" y="40" width="520" height="430" rx="14" fill="#f8fafc" stroke="#6366f1" stroke-width="1.5"/>
+  <text x="460" y="70" font-size="16" font-weight="600" fill="#3730a3">WaMC (Paper plugin)</text>
+  <rect x="884" y="54" width="64" height="24" rx="12" fill="#eef2ff" stroke="#6366f1"/>
+  <text x="916" y="71" text-anchor="middle" font-size="13" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#3730a3">:8891</text>
+
+  <!-- Row 1: POST /webhook -->
+  <rect x="458" y="90" width="484" height="44" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+  <rect x="470" y="98" width="46" height="20" rx="4" fill="#dbeafe"/>
+  <text x="493" y="112" text-anchor="middle" font-size="11" font-weight="700" fill="#1e40af">POST</text>
+  <text x="526" y="113" font-size="13.5" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#0f172a">/webhook</text>
+  <text x="470" y="128" font-size="11.5" fill="#64748b">WhatsApp → Minecraft (pesan chat)</text>
+
+  <!-- Row 2: POST /api/v1/broadcast -->
+  <rect x="458" y="142" width="484" height="44" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+  <rect x="470" y="150" width="46" height="20" rx="4" fill="#dbeafe"/>
+  <text x="493" y="164" text-anchor="middle" font-size="11" font-weight="700" fill="#1e40af">POST</text>
+  <text x="526" y="165" font-size="13.5" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#0f172a">/api/v1/broadcast</text>
+  <text x="470" y="180" font-size="11.5" fill="#64748b">pengumuman ke chat Minecraft</text>
+
+  <!-- Row 3: GET /api/v1/* -->
+  <rect x="458" y="194" width="484" height="44" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+  <rect x="470" y="202" width="46" height="20" rx="4" fill="#dcfce7"/>
+  <text x="493" y="216" text-anchor="middle" font-size="11" font-weight="700" fill="#166534">GET</text>
+  <text x="526" y="217" font-size="13.5" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#0f172a">/api/v1/status · /players · /events</text>
+  <text x="470" y="232" font-size="11.5" fill="#64748b">status, pemain online, event terakhir</text>
+
+  <!-- Row 4: GET /ws -->
+  <rect x="458" y="246" width="484" height="54" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+  <rect x="470" y="254" width="46" height="20" rx="4" fill="#dcfce7"/>
+  <text x="493" y="268" text-anchor="middle" font-size="11" font-weight="700" fill="#166534">GET</text>
+  <text x="526" y="269" font-size="13.5" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#0f172a">/ws</text>
+  <text x="470" y="284" font-size="11.5" fill="#64748b">event stream: chat · player_join · advancement</text>
+  <text x="470" y="297" font-size="11.5" fill="#64748b">player_death · server_start · server_stop</text>
+
+  <!-- Row 5: GET /pack.zip -->
+  <rect x="458" y="308" width="484" height="44" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+  <rect x="470" y="316" width="46" height="20" rx="4" fill="#dcfce7"/>
+  <text x="493" y="330" text-anchor="middle" font-size="11" font-weight="700" fill="#166534">GET</text>
+  <text x="526" y="331" font-size="13.5" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#0f172a">/pack.zip · /logo.png</text>
+  <text x="470" y="346" font-size="11.5" fill="#64748b">resource pack logo WhatsApp (publik)</text>
+
+  <!-- Row 6: GET / (docs) -->
+  <rect x="458" y="360" width="484" height="44" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+  <rect x="470" y="368" width="46" height="20" rx="4" fill="#dcfce7"/>
+  <text x="493" y="382" text-anchor="middle" font-size="11" font-weight="700" fill="#166534">GET</text>
+  <text x="526" y="383" font-size="13.5" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#0f172a">/ · /docs</text>
+  <text x="470" y="398" font-size="11.5" fill="#64748b">halaman dokumentasi HTML (docs.enabled)</text>
+
+  <!-- Auth note -->
+  <text x="460" y="430" font-size="11.5" fill="#64748b">Auth: Authorization: Bearer · X-WaMC-Token  (query token default off)</text>
+
+  <!-- Other clients -->
+  <rect x="24" y="446" width="366" height="60" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-dasharray="5 4"/>
+  <text x="42" y="470" font-size="12" font-weight="600" fill="#334155">Klien lain (opsional)</text>
+  <text x="42" y="489" font-size="11.5" fill="#64748b">cURL · browser (WS) · Python — token sama</text>
+
+  <!-- Arrow WaMC -> Minecraft -->
+  <line x1="700" y1="470" x2="700" y2="504" stroke="#475569" stroke-width="1.8" marker-end="url(#arr)"/>
+  <text x="714" y="492" font-size="11.5" fill="#64748b">Minecraft events (formatted)</text>
+
+  <!-- In-game chat -->
+  <rect x="600" y="510" width="200" height="46" rx="12" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="700" y="538" text-anchor="middle" font-size="15" font-weight="600" fill="#92400e">chat in-game</text>
+</svg>

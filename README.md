@@ -12,24 +12,13 @@ yang menghubunginya. Kenapa begitu?
 
 > Versi 1.0.0 memuat library WhatsApp di dalam JVM plugin (jaWa) — berat, sering tidak
 > sinkron dengan protokol WhatsApp, dan makan CPU/heap server. Di 1.0.1 plugin hanya
-> mengirim JSON lewat socket: **160 KB**, tanpa dependency berat, tanpa thread pool,
+> mengirim JSON lewat socket: **±185 KB**, tanpa dependency berat, tanpa thread pool,
 > tanpa kriptografi.
 
-```
-                 ┌───────────── WaMC (Paper plugin) ─────────────┐
-                 │  :8891                                          │
-  Baileys ───────┤  POST /webhook      WA -> MC (pesan)           │
-  (Node.js)      │  GET  /api/v1/*     status, players, events     │
-                 │  POST /api/v1/*     broadcast, message          │
-                 │  GET  /ws           event stream (chat, join,   │
-                 │                      advancement, death, start/ │
-                 │                      stop)                      │
-                 │  GET  /pack.zip     resource pack logo          │
-                 └──────────────────────┬──────────────────────────┘
-                                        │ Minecraft events
-                                        ▼
-                                   chat in-game
-```
+<p align="center">
+  <img src="docs/architecture.svg" alt="Arsitektur WaMC: WhatsApp ⇄ Baileys (Node.js) ⇄ WaMC (:8891) ⇄ Minecraft" width="980">
+</p>
+
 
 ---
 
