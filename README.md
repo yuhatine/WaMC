@@ -1,5 +1,9 @@
 # WaMC 1.1.0
 
+[![CI](https://github.com/yuhatine/WaMC/actions/workflows/ci.yml/badge.svg)](https://github.com/yuhatine/WaMC/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/yuhatine/WaMC)](https://github.com/yuhatine/WaMC/releases)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+
 **Webhook / REST / WebSocket server** untuk bridge **WhatsApp ⇄ Minecraft**.
 
 WaMC tidak lagi menyambung ke WhatsApp sendiri. Plugin ini hanya **menyajikan tiga
@@ -430,6 +434,8 @@ Status live tampil di panel dokumentasi (`/`) dan di `GET /api/v1/status`.
 - **Kompatibilitas**: compile target `paper-api 1.20.3`; teruji di Paper 1.20.4, 1.21.4
   dan 26.4 (lihat §11).
 - Dokumentasi disinkronkan dengan implementasi (endpoint, parameter, respons, config).
+- **CI/CD GitHub Actions**: build + test, syntax check bot, matriks kompatibilitas
+  Paper 1.20.4/1.21.4/26.4, CodeQL, dan release otomatis pada tag `v*`.
 
 ### 1.0.6
 
