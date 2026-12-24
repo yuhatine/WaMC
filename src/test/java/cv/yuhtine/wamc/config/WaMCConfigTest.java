@@ -28,6 +28,8 @@ class WaMCConfigTest {
         assertTrue(cfg.logoEnabled);
         assertTrue(cfg.logoResourcePack);
         assertEquals("*{player}*: {message}", cfg.chatFormat);
+        assertEquals("*{player}* bergabung ke server", cfg.joinFormat);
+        assertEquals("*{player}* keluar dari server", cfg.quitFormat);
         assertEquals("&f{sender}&7: &f{message}", cfg.waChatFormat);
     }
 
@@ -50,6 +52,7 @@ class WaMCConfigTest {
                   enabled: false
                   respect-chat-plugins: true
                   chat: "*<{player}>*: {message}"
+                  quit: "*<{player}>* pergi"
                 wa-to-mc:
                   enabled: false
                   chat: "&f{sender} &7» &f{message}"
@@ -70,6 +73,7 @@ class WaMCConfigTest {
         assertFalse(cfg.mcToWaEnabled);
         assertTrue(cfg.respectChatPlugins);
         assertEquals("*<{player}>*: {message}", cfg.chatFormat);
+        assertEquals("*<{player}>* pergi", cfg.quitFormat);
         assertFalse(cfg.waToMcEnabled);
         assertEquals("&f{sender} &7» &f{message}", cfg.waChatFormat);
         assertFalse(cfg.waPlaceholderApi);

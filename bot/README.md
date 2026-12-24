@@ -69,7 +69,7 @@ tes ke `/webhook`. Pesan itu akan muncul di chat Minecraft sebagai
     "mcToWa": {
       "enabled": true,
       "target": "120363000000000000@g.us",     // JID grup / nomor / "me" (DM ke bot)
-      "ignore": [],                            // contoh: ["player_death"]
+      "ignore": [],                            // contoh: ["player_death", "player_quit"]
       "minIntervalMs": 900,                    // jeda antar kirim (anti flood)
       "maxQueue": 200
     }

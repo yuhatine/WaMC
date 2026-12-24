@@ -48,7 +48,7 @@ export const DEFAULTS = {
     mcToWa: {
       enabled: true,
       target: '', // JID grup ("120363...@g.us"), nomor ("628...@s.whatsapp.net") atau "me"
-      ignore: [], // contoh: ["player_death", "player_join"]
+      ignore: [], // contoh: ["player_death", "player_join", "player_quit"]
       minIntervalMs: 900,
       maxQueue: 200,
     },

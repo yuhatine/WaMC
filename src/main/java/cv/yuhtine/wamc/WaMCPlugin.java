@@ -37,7 +37,7 @@ import java.util.Map;
  */
 public final class WaMCPlugin extends JavaPlugin implements Router.Api {
 
-    private static final String API_VERSION = "1.1.0";
+    private static final String API_VERSION = "1.1.1";
 
     private volatile WaMCConfig config;
     private Auth auth;
@@ -343,7 +343,7 @@ public final class WaMCPlugin extends JavaPlugin implements Router.Api {
         endpoints.add("GET  /api/v1/status");
         endpoints.add("GET  /api/v1/players");
         endpoints.add("GET  /api/v1/events?limit=25");
-        endpoints.add("GET  /ws              (event stream: chat, player_join, advancement, player_death, server_start, server_stop)");
+        endpoints.add("GET  /ws              (event stream: chat, player_join, player_quit, advancement, player_death, server_start, server_stop)");
         root.add("endpoints", endpoints);
         root.addProperty("auth", "header Authorization: Bearer <token> | X-WaMC-Token: <token> | ?token=");
         return root.toString();
@@ -398,6 +398,7 @@ public final class WaMCPlugin extends JavaPlugin implements Router.Api {
         JsonObject formats = new JsonObject();
         formats.addProperty("chat", cfg.chatFormat);
         formats.addProperty("join", cfg.joinFormat);
+        formats.addProperty("quit", cfg.quitFormat);
         formats.addProperty("first_join", cfg.firstJoinFormat);
         formats.addProperty("advancement", cfg.advancementFormat);
         formats.addProperty("death", cfg.deathFormat);

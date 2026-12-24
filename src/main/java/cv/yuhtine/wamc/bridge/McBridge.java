@@ -15,6 +15,7 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import org.bukkit.event.player.PlayerAdvancementDoneEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 
 import java.util.LinkedHashMap;
@@ -89,6 +90,16 @@ public final class McBridge implements Listener {
         }
         // The logo resource pack is a plugin feature, independent of the bridge direction.
         plugin.applyResourcePack(player);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onQuit(PlayerQuitEvent event) {
+        if (!plugin.config().mcToWaEnabled) return;
+        Player player = event.getPlayer();
+        Map<String, String> placeholders = base(player);
+        JsonObject data = playerData(player);
+        data.addProperty("formatted", McFormat.text(plugin.config().quitFormat, placeholders));
+        bus.publish("player_quit", data);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

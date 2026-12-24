@@ -154,11 +154,12 @@ Tipe event:
 | `server_stop` | server dimatikan | `players`, `reason`, `uptime` |
 | `chat` | pemain chat | `player`, `uuid`, `world`, `message`, `formatted` |
 | `player_join` | pemain masuk | `player`, `uuid`, `world`, `first_time`, `formatted` |
+| `player_quit` | pemain keluar | `player`, `uuid`, `world`, `formatted` |
 | `advancement` | dapat advancement | `player`, `advancement`, `advancement_key`, `formatted` |
 | `player_death` | pemain mati | `player`, `message`, `cause`, `killer`, `formatted` |
 
 `formatted` = hasil render `mc-to-wa.*` di config (siap dikirim apa adanya ke WhatsApp).
-`server_start`/`server_stop`/`player_join`/`advancement`/`player_death` tidak dikirim bila
+`server_start`/`server_stop`/`player_join`/`player_quit`/`advancement`/`player_death` tidak dikirim bila
 `mc-to-wa.enabled: false`.
 
 Pesan masuk dari client WS:
@@ -194,6 +195,7 @@ Format di `config.yml`, placeholder tersedia:
 mc-to-wa:
   chat: "*{player}*: {message}"
   join: "*{player}* bergabung ke server"
+  quit: "*{player}* keluar dari server"
   first-join: "*{player}* baru pertama kali bermain di server"
   advancement: "*{player}* mendapatkan advancement *{advancement}*"
   death: "*{player}* mati: {message} ({cause})"
@@ -280,7 +282,7 @@ Semua key ada di `config.yml` lengkap dengan komentar. Ringkasan:
 | `server` | `bind`, `port`, `max-connections`, `max-ws-clients`, `public-host`, `rate-limit.requests`, `rate-limit.window-seconds` |
 | `docs` | `enabled` (halaman dokumentasi HTML di `/` dan `/docs`) |
 | `auth` | `allow-query-token` |
-| `mc-to-wa` | `enabled`, `webhook-url`, `chat`, `join`, `first-join`, `advancement`, `death`, `server-start`, `server-stop` |
+| `mc-to-wa` | `enabled`, `webhook-url`, `chat`, `join`, `quit`, `first-join`, `advancement`, `death`, `server-start`, `server-stop` |
 | `wa-to-mc` | `enabled`, `chat`, `group-chat`, `keep-newlines`, `max-length`, `broadcast-console` |
 | `logo` | `enabled`, `resource-pack`, `fallback-text`, `prompt`, `pack-format`, `supported-min/max`, `url` |
 | `events` | `log-size` |
@@ -417,6 +419,13 @@ Status live tampil di panel dokumentasi (`/`) dan di `GET /api/v1/status`.
 ---
 
 ## 10. Changelog
+
+### 1.1.1 (2026-12-24)
+
+- **Event `player_quit`**: pemain keluar dari server sekarang dikirim ke klien (WS/Webhook)
+  dengan format `mc-to-wa.quit` (default `*{player}* keluar dari server`), lengkap dengan
+  `player`, `uuid`, `world`, `formatted`.
+- Dokumentasi (README + halaman `/`) dan test config disesuaikan.
 
 ### 1.1.0 (2026-12-19)
 

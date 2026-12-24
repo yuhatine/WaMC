@@ -30,6 +30,7 @@ public final class WaMCConfig {
     public final boolean respectChatPlugins;
     public final String chatFormat;
     public final String joinFormat;
+    public final String quitFormat;
     public final String firstJoinFormat;
     public final String advancementFormat;
     public final String deathFormat;
@@ -77,6 +78,7 @@ public final class WaMCConfig {
         respectChatPlugins = cfg.getBoolean("mc-to-wa.respect-chat-plugins", false);
         chatFormat = str("mc-to-wa.chat", "*{player}*: {message}");
         joinFormat = str("mc-to-wa.join", "*{player}* bergabung ke server");
+        quitFormat = str("mc-to-wa.quit", "*{player}* keluar dari server");
         firstJoinFormat = str("mc-to-wa.first-join", "*{player}* baru pertama kali bermain di server");
         advancementFormat = str("mc-to-wa.advancement", "*{player}* mendapatkan advancement *{advancement}*");
         deathFormat = str("mc-to-wa.death", "*{player}* mati: {message} ({cause})");

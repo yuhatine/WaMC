@@ -1,5 +1,5 @@
 # ==========================================================================
-#  WaMC 1.1.0 — server Webhook / REST / WebSocket untuk bridge
+#  WaMC 1.1.1 — server Webhook / REST / WebSocket untuk bridge
 #  WhatsApp <-> Minecraft.
 #
 #  Plugin ini TIDAK menyambung ke WhatsApp sendiri. Proses Baileys (Node.js)
@@ -75,6 +75,7 @@ mc-to-wa:
   # {online} {message} {advancement} {cause} {killer}
   chat: "*{player}*: {message}"
   join: "*{player}* bergabung ke server"
+  quit: "*{player}* keluar dari server"
   first-join: "*{player}* baru pertama kali bermain di server"
   advancement: "*{player}* mendapatkan advancement *{advancement}*"
   death: "*{player}* mati: {message} ({cause})"
